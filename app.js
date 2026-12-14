@@ -178,7 +178,7 @@ const TABS={coach:[['c-home','home','Accueil',I('home')],['c-athletes','athletes
   athlete:[['a-home','home','Aujourd’hui',I('home')],['a-plan','plan','Planning',I('cal')],['a-thread','msgs','Coach',I('chat')],['a-zones','zones','Mes zones',I('gauge')]]};
 let lastDepth=0;
 function go(view,o={}){
-  closeFullPlan();closeSheet();document.body.classList.remove('menu');
+  closeFullPlan();closeSheet();if(view!=='settings')ui.recKey=null;document.body.classList.remove('menu');
   const d=ROUTES[view]?.d??0,dir=o.dir||(d>lastDepth?'fwd':d<lastDepth?'back':'fade');delete o.dir;
   lastDepth=d;Object.assign(ui,{view,err:''},o);render(dir);window.scrollTo(0,0);
 }
@@ -266,6 +266,7 @@ function vLogin(){
       :`<label>Mot de passe<input name="pin" type="password" autocomplete="current-password" required></label>`}
     ${ui.err?`<div class="err" role="alert">${esc(ui.err)}</div>`:''}
     <button class="btn full">Entrer</button>
+    ${c&&COACH_CFG===false?'':`<button type="button" class="link" data-a="forgot" style="align-self:center">Mot de passe oublié ?</button>`}
   </form>
   </div>`;
 }
@@ -277,6 +278,9 @@ function vCHome(){
   const h=new Date().getHours();
   return `<div class="stack tight rise"><span class="sub">${esc(new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}))}</span><h1>${h<18?'Bonjour':'Bonsoir'} ${COACH_NAME}</h1></div>
   <div class="card rise" style="--i:1;flex-direction:row;align-items:center">${ring(n?Math.round(d/n*100):0,'Assiduité de la semaine')}<div class="stack tight grow"><h3>Assiduité de la semaine</h3><span class="sub">${d} séance${d>1?'s':''} faite${d>1?'s':''} sur ${n} · ${db.athletes.length} athlète${db.athletes.length>1?'s':''}</span></div></div>
+  ${(()=>{const fg=db.msgs.filter(m=>m.kind==='forgot'&&!m.rc&&ath(m.aid));const seen=new Set();const l=fg.filter(m=>!seen.has(m.aid)&&seen.add(m.aid));
+    return l.length?`<section class="stack"><h2>Mot de passe oublié</h2><div class="list">${l.map(m=>`<button class="tile alert" data-a="resetPw" data-id="${esc(m.aid)}"><span class="av">${esc(ini(ath(m.aid).name))}</span><span class="grow stack tight" style="gap:4px"><b>${esc(ath(m.aid).name)} a oublié son mot de passe</b><span class="small">Touche pour lui en donner un nouveau</span></span><span class="chev">${I('right')}</span></button>`).join('')}</div></section>`:''})()}
+  ${RECOV===false?`<div class="warnbox rise"><b>Protège ton accès</b><span>Crée ta clé de secours dans Réglages : elle te permettra de choisir un nouveau mot de passe si tu oublies le tien.</span><button class="link" data-go="settings" style="color:#4A3000">Créer ma clé de secours</button></div>`:''}
   <section class="stack"><div class="row"><h2 class="grow">À surveiller</h2>${al.length?`<span class="st bad">${al.length}</span>`:''}</div>
   ${al.length?`<div class="list">${al.slice(0,6).map((x,i)=>`<button class="tile alert ${x.k} rise" style="--i:${i}" data-a="openSess" data-id="${esc(x.s.id)}"><span class="av">${esc(ini(ath(x.s.aid).name))}</span><span class="grow stack tight" style="gap:4px"><b>${esc(x.t)}</b><span class="small">${esc(first(ath(x.s.aid).name))} · ${esc(x.s.title)} · ${esc(fShort(x.s.date))}</span></span><span class="chev">${I('right')}</span></button>`).join('')}</div>`:`<div class="empty">Rien à signaler. Tous tes athlètes sont dans le plan.</div>`}</section>
   <section class="stack"><h2>Derniers retours</h2>
@@ -410,6 +414,8 @@ function vAZones(){const a=ath(ui.me);return `<h1 class="rise">Mes zones</h1><p 
 function vSettings(){
   return `<h1 class="rise">Réglages</h1>
   <div class="card rise" style="--i:1"><div class="row">${I('phone')}<h3>Mettre Hybrid Perf sur l’écran d’accueil</h3></div><p class="sub">iPhone : ouvre le lien dans Safari, touche Partager puis « Sur l’écran d’accueil ». Android : menu ⋮ de Chrome puis « Ajouter à l’écran d’accueil ».</p></div>
+  ${ui.role==='coach'?`<div class="card rise" style="--i:2"><h3>Clé de secours</h3><p class="sub">${RECOV?'Tu as une clé de secours. Si tu en crées une nouvelle, l’ancienne ne marchera plus.':'Elle te permet de choisir un nouveau mot de passe si tu oublies le tien. Garde-la en lieu sûr (notes du téléphone, papier rangé).'}</p>
+    ${ui.recKey?`<div class="fb"><b style="font-size:var(--s4);letter-spacing:.06em" id="recKey">${esc(ui.recKey)}</b><span class="small">Note-la maintenant : elle ne sera plus affichée.</span></div><button class="ghost" data-a="copyRec">Copier la clé</button>`:`<button class="ghost" data-a="newRec">${RECOV?'Créer une nouvelle clé de secours':'Créer ma clé de secours'}</button>`}</div>`:''}
   <div class="card rise" style="--i:2"><h3>Sauvegarde</h3><p class="sub">${true?(netState==='ok'?'Tout est enregistré en ligne sur le serveur Hybrid Perf. Tes athlètes voient leurs plannings à jour et tu reçois leurs messages et retours automatiquement.':'Pas de connexion pour l’instant : tes modifications sont gardées sur ce téléphone et partiront dès que la connexion revient.'):cloudOn?(cloudState==='err'?'La sauvegarde en ligne a échoué, elle réessaiera à la prochaine modification. Tes données restent aussi sur ce téléphone.':'Tes athlètes, plannings et messages sont sauvegardés en ligne sur ton compte Claude, en privé. Tu les retrouves même si l’appli se recharge ou depuis un autre appareil connecté à ton compte.'):'Pas de sauvegarde en ligne ici : tout est enregistré sur ce téléphone uniquement'+(storageOk?'':' (et la sauvegarde y est bloquée)')+'.'}</p></div>`;
 }
 
@@ -752,7 +758,7 @@ async function coachLogin(code,code2){
     COACH_CFG=true;
   }else{const ok=await rpc('hp_coach_login',{code});if(!ok){ui.err='Mot de passe incorrect.';return render()}}
   LS.set('hp_coach_code',code);LS.set('hp_athlete',null);ui.role='coach';ui.me=null;keep();lastDepth=0;ui.view='c-home';
-  db={v:2,athletes:[],sessions:[],models:[],msgs:[]};markSynced();await coachPull(true);render('fade');
+  db={v:2,athletes:[],sessions:[],models:[],msgs:[]};markSynced();await coachPull(true);render('fade');checkRecovery();
 }
 /* Athlète */
 const QKEY='hp_queue';
@@ -783,11 +789,43 @@ async function flushQueue(){const cr=LS.get('hp_athlete');let q=LS.get(QKEY)||[]
       q.shift();LS.set(QKEY,q);setNet('ok');
     }catch(e){setNet('off');return}}
 }
+
+/* ===== Mot de passe oublié ===== */
+let RECOV=null;
+async function checkRecovery(){const code=LS.get('hp_coach_code');if(!code)return;try{RECOV=await rpc('hp_coach_has_recovery',{code});if(ui.role==='coach'&&(ui.view==='c-home'||ui.view==='settings')&&safeToRefresh())render('fade')}catch(e){}}
+async function newRecovery(b){const code=LS.get('hp_coach_code');b.disabled=true;b.textContent='Création…';
+  try{const k=await rpc('hp_coach_recovery_new',{code});if(!k)throw new Error('denied');ui.recKey=k;RECOV=true;render('fade')}catch(e){b.disabled=false;b.textContent='Réessayer';toast('Pas de connexion, réessaie')}}
+function forgotPanel(){
+  const coach=ui.loginRole==='coach';
+  if(coach)openPanel(`<h2>Mot de passe oublié</h2><p class="sub">Entre ta clé de secours (créée dans Réglages), puis choisis un nouveau mot de passe.</p>
+    <label>Clé de secours<input id="fgKey" autocomplete="off" placeholder="XXXXX-XXXXX-XXXXX-XXXXX"></label>
+    <label>Nouveau mot de passe<input id="fgNew" type="password" autocomplete="new-password"></label>
+    <label>Confirme le mot de passe<input id="fgNew2" type="password" autocomplete="new-password"></label>
+    <div id="fgErr"></div><button class="btn full" data-a="doForgot">Changer mon mot de passe</button>
+    <p class="small">Pas de clé de secours ? Demande à Claude de réinitialiser ton mot de passe coach depuis ta base Supabase.</p>`);
+  else{const opts=ROSTER&&ROSTER.list.length?ROSTER.list.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join(''):'';
+    openPanel(`<h2>Mot de passe oublié</h2><p class="sub">Choisis ton nom : ton coach est prévenu tout de suite et te donnera un nouveau mot de passe.</p>
+    <label>Ton nom<select id="fgAth">${opts||'<option value="">Aucun athlète</option>'}</select></label><div id="fgErr"></div>
+    <button class="btn full" data-a="doForgot">Prévenir mon coach</button>`)}
+}
+async function doForgot(){
+  const err=$('#fgErr');const coach=ui.loginRole==='coach';
+  try{
+    if(coach){const k=$('#fgKey').value.trim(),n=$('#fgNew').value,n2=$('#fgNew2').value;
+      if(n.length<8||!/[A-Za-z]/.test(n)||!/\d/.test(n)){err.innerHTML='<div class="err">Le mot de passe doit faire au moins 8 caractères, avec des lettres et des chiffres.</div>';return}
+      if(n!==n2){err.innerHTML='<div class="err">Les deux mots de passe ne sont pas identiques.</div>';return}
+      const ok=await rpc('hp_coach_reset',{recovery:k,newcode:n});if(!ok){err.innerHTML='<div class="err">Clé de secours incorrecte.</div>';return}
+      closeSheet();toast('Mot de passe changé');ui.err='';return coachLogin(n)}
+    const a=$('#fgAth').value;if(!a){err.innerHTML='<div class="err">Choisis ton nom.</div>';return}
+    await rpc('hp_athlete_forgot',{a});closeSheet();ui.err='';toast('Ton coach est prévenu. Il va te donner un nouveau mot de passe.');
+  }catch(e){err.innerHTML=`<div class="err">${/too_many/.test(e.message)?'Trop d’essais. Attends quelques minutes.':'Pas de connexion internet. Réessaie.'}</div>`}
+}
+
 /* Démarrage et rafraîchissement */
 async function boot(){
   try{const st=await rpc('hp_coach_status');COACH_CFG=!!(st&&st.configured)}catch(e){COACH_CFG=true;setNet('off')}
   try{const r=await rpc('hp_roster');ROSTER={list:r||[]}}catch(e){}
-  if(LS.get('hp_coach_code')){ui.role='coach';ui.me=null;if(!ROUTES[ui.view]||ui.view.startsWith('a-'))ui.view='c-home';markSynced();render('fade');coachPull(true)}
+  if(LS.get('hp_coach_code')){ui.role='coach';ui.me=null;if(!ROUTES[ui.view]||ui.view.startsWith('a-'))ui.view='c-home';markSynced();render('fade');coachPull(true);checkRecovery()}
   else if(LS.get('hp_athlete')){const cr=LS.get('hp_athlete');ui.role='athlete';ui.me=cr.aid;if(!ROUTES[ui.view]||!ui.view.startsWith('a-'))ui.view='a-home';
     if(!ath(cr.aid))db.athletes=[{id:cr.aid,name:'',pin:cr.pin}];render('fade');athletePull()}
   else{ui.role=null;render('fade')}
@@ -866,6 +904,11 @@ document.addEventListener('click',ev=>{
     case 'importPlan':importPanel('plan');break;
     case 'importFb':importPanel('fb');break;
     case 'doImport':doImport(b.dataset.v);break;
+    case 'forgot':forgotPanel();break;
+    case 'doForgot':doForgot();break;
+    case 'newRec':newRecovery(b);break;
+    case 'copyRec':navigator.clipboard&&navigator.clipboard.writeText(ui.recKey).then(()=>{b.textContent='Clé copiée'},()=>{});break;
+    case 'resetPw':{db.msgs.forEach(m=>{if(m.kind==='forgot'&&m.aid===id)m.rc=true});save();ui.aid=id;go('c-aform',{draft:{...ath(id),pin:''},err:''});toast('Choisis son nouveau mot de passe');break}
     case 'copyCode':{const t=$('#codeBox');const done=()=>{b.textContent='Code copié';toast('Code copié, colle-le dans WhatsApp ou SMS')};
       navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(ui.code).then(done,()=>{t.focus();t.select();toast('Sélectionné : touche Copier')}):(t.focus(),t.select(),toast('Sélectionné : touche Copier'));break}
     case 'vDayOpen':openDaySheet(b.dataset.d);break;
