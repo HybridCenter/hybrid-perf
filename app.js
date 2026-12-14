@@ -9,7 +9,7 @@ const EX={
   ski:{n:'SkiErg',c:'hyrox',u:['m','cal','min']},push:{n:'Sled push',c:'hyrox',u:['m'],l:1},pull:{n:'Sled pull',c:'hyrox',u:['m'],l:1},
   bbj:{n:'Burpee broad jump',c:'hyrox',u:['m','rép.']},row:{n:'Rameur',c:'hyrox',u:['m','cal','min']},farm:{n:'Farmers carry',c:'hyrox',u:['m'],l:1},
   lunge:{n:'Sandbag lunges',c:'hyrox',u:['m'],l:1},wb:{n:'Wall balls',c:'hyrox',u:['rép.'],l:1},
-  bike:{n:'BikeErg',c:'ergo',u:['m','cal','min']},ab:{n:'Air bike',c:'ergo',u:['cal','min']},
+  bike:{n:'BikeErg',c:'ergo',u:['m','cal','min']},ht:{n:'Home trainer',c:'ergo',u:['min','km','s']},ab:{n:'Air bike',c:'ergo',u:['cal','min']},
   squat:{n:'Squat',c:'renfo',u:['rép.'],l:1},fente:{n:'Fentes bulgares',c:'renfo',u:['rép.'],l:1},stepup:{n:'Step-up',c:'renfo',u:['rép.'],l:1},
   calf:{n:'Mollets excentriques',c:'renfo',u:['rép.']},plank:{n:'Gainage',c:'renfo',u:['s','min']},
   rec:{n:'Récupération',c:'rec',u:['s','min']},walk:{n:'Marche',c:'rec',u:['min','s']},free:{n:'Exercice libre',c:'free',u:['rép.','min','s','m','cal']}};
@@ -516,7 +516,7 @@ function vVoice(){
   ${allCard()}<div class="stack tight"><h2>Le planning</h2><span class="sub">Touche le micro d’un jour pour le dicter ou le corriger, sans toucher aux autres.</span></div>
   <div id="vTable" class="stack">${planTable(v.sessions,monday(v.start),v.weeks,a,'voice')}</div>${sendBtn()}`;
 }
-const GLOSS=`La transcription contient souvent des fautes phonétiques : retrouve l'intention. Exemples fréquents : « wol bol », « wall bol », « olbol » = wall balls ; « slède », « slaid », « sled pouche » = sled push ; « sled poule » = sled pull ; « ski erg », « skierg », « ski air » = SkiErg ; « bike erg », « baïk erg » = BikeErg ; « rameur », « row » = rameur ; « berpi », « burpi broad » = burpee broad jump ; « farmer », « fermière » = farmers carry ; « sand bag », « sambag » = sandbag lunges ; « hyrox », « hirox », « iROCKS » = Hyrox ; « fractionné », « fract » ; « VMA », « vé emma » ; « seuil », « tempo », « footing », « EF » = endurance fondamentale (zone 2) ; nombres écrits en lettres ou collés (« 5x1000 » = 5 fois 1000 m, « 30 30 » = 30 s / 30 s).`;
+const GLOSS=`Vélo : « home trainer », « hometrainer », « home traîneur », « vélo d'appart » = ht (Home trainer). Utilise bike (BikeErg) UNIQUEMENT si le coach dit « bike erg », « BikeErg » ou « bike » ; « home trainer » n'est jamais un BikeErg. La transcription contient souvent des fautes phonétiques : retrouve l'intention. Exemples fréquents : « wol bol », « wall bol », « olbol » = wall balls ; « slède », « slaid », « sled pouche » = sled push ; « sled poule » = sled pull ; « ski erg », « skierg », « ski air » = SkiErg ; « bike erg », « baïk erg » = BikeErg ; « rameur », « row » = rameur ; « berpi », « burpi broad » = burpee broad jump ; « farmer », « fermière » = farmers carry ; « sand bag », « sambag » = sandbag lunges ; « hyrox », « hirox », « iROCKS » = Hyrox ; « fractionné », « fract » ; « VMA », « vé emma » ; « seuil », « tempo », « footing », « EF » = endurance fondamentale (zone 2) ; nombres écrits en lettres ou collés (« 5x1000 » = 5 fois 1000 m, « 30 30 » = 30 s / 30 s).`;
 
 function allCard(){
   const v=ui.voice,d=vDay('all'),on=listening&&v.micDay==='all';const n=v.weeks;
