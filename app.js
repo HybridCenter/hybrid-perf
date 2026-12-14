@@ -280,6 +280,7 @@ function vCHome(){
   <div class="card rise" style="--i:1;flex-direction:row;align-items:center">${ring(n?Math.round(d/n*100):0,'Assiduité de la semaine')}<div class="stack tight grow"><h3>Assiduité de la semaine</h3><span class="sub">${d} séance${d>1?'s':''} faite${d>1?'s':''} sur ${n} · ${db.athletes.length} athlète${db.athletes.length>1?'s':''}</span></div></div>
   ${(()=>{const fg=db.msgs.filter(m=>m.kind==='forgot'&&!m.rc&&ath(m.aid));const seen=new Set();const l=fg.filter(m=>!seen.has(m.aid)&&seen.add(m.aid));
     return l.length?`<section class="stack"><h2>Mot de passe oublié</h2><div class="list">${l.map(m=>`<button class="tile alert" data-a="resetPw" data-id="${esc(m.aid)}"><span class="av">${esc(ini(ath(m.aid).name))}</span><span class="grow stack tight" style="gap:4px"><b>${esc(ath(m.aid).name)} a oublié son mot de passe</b><span class="small">Touche pour lui en donner un nouveau</span></span><span class="chev">${I('right')}</span></button>`).join('')}</div></section>`:''})()}
+  ${pushCard(2)}
   ${RECOV===false?`<div class="warnbox rise"><b>Protège ton accès</b><span>Crée ta clé de secours dans Réglages : elle te permettra de choisir un nouveau mot de passe si tu oublies le tien.</span><button class="link" data-go="settings" style="color:#4A3000">Créer ma clé de secours</button></div>`:''}
   <section class="stack"><div class="row"><h2 class="grow">À surveiller</h2>${al.length?`<span class="st bad">${al.length}</span>`:''}</div>
   ${al.length?`<div class="list">${al.slice(0,6).map((x,i)=>`<button class="tile alert ${x.k} rise" style="--i:${i}" data-a="openSess" data-id="${esc(x.s.id)}"><span class="av">${esc(ini(ath(x.s.aid).name))}</span><span class="grow stack tight" style="gap:4px"><b>${esc(x.t)}</b><span class="small">${esc(first(ath(x.s.aid).name))} · ${esc(x.s.title)} · ${esc(fShort(x.s.date))}</span></span><span class="chev">${I('right')}</span></button>`).join('')}</div>`:`<div class="empty">Rien à signaler. Tous tes athlètes sont dans le plan.</div>`}</section>
@@ -385,6 +386,7 @@ function vAHome(){
   return `<div class="stack tight rise"><span class="sub">Salut ${esc(first(a.name))}</span><h1>${next?(next.date===t?'Ta séance du jour':'Ta prochaine séance'):'Rien de prévu'}</h1></div>
   ${next?`<div class="hero rise" style="--c:${sp[1]};--i:1">${wave}<span class="tag"><span class="dot"></span>${esc(sp[0])} · ${esc(fDay(next.date))}</span><h2>${esc(next.title)}</h2><span class="sub">${hm(+next.dur||0)}${runKm(next)?` · ${String(runKm(next)).replace('.',',')} km de course`:''}</span><button class="btn full" data-a="openA2" data-id="${esc(next.id)}">Voir la séance</button></div>`:`<div class="empty">Ton coach n’a pas encore publié de séance à venir.</div>`}
   <div class="card rise" style="--i:2;flex-direction:row;align-items:center">${ring(st.n?Math.round(st.d/st.n*100):0,'Progression de la semaine')}<div class="stack tight grow"><h3>Ta semaine</h3><span class="sub">${st.d} sur ${st.n} séances · ${hm(st.min)} prévues</span>${j!==null&&j>=0?`<span class="small">${esc(a.race)} dans ${j} jour${j>1?'s':''}</span>`:''}</div></div>
+  ${pushCard(3)}
   ${db.sessions.some(x=>x.aid===a.id&&x.done)?`<button class="ghost" data-a="shareFb">Envoyer mes retours au coach</button>`:''}
   ${up.length?`<section class="stack"><h2>Ensuite</h2><div class="list">${up.map((s,i)=>sessRow(s,'openA2',i)).join('')}</div></section>`:''}`;
 }
@@ -416,6 +418,7 @@ function vSettings(){
   <div class="card rise" style="--i:1"><div class="row">${I('phone')}<h3>Mettre Hybrid Perf sur l’écran d’accueil</h3></div><p class="sub">iPhone : ouvre le lien dans Safari, touche Partager puis « Sur l’écran d’accueil ». Android : menu ⋮ de Chrome puis « Ajouter à l’écran d’accueil ».</p></div>
   ${ui.role==='coach'?`<div class="card rise" style="--i:2"><h3>Clé de secours</h3><p class="sub">${RECOV?'Tu as une clé de secours. Si tu en crées une nouvelle, l’ancienne ne marchera plus.':'Elle te permet de choisir un nouveau mot de passe si tu oublies le tien. Garde-la en lieu sûr (notes du téléphone, papier rangé).'}</p>
     ${ui.recKey?`<div class="fb"><b style="font-size:var(--s4);letter-spacing:.06em" id="recKey">${esc(ui.recKey)}</b><span class="small">Note-la maintenant : elle ne sera plus affichée.</span></div><button class="ghost" data-a="copyRec">Copier la clé</button>`:`<button class="ghost" data-a="newRec">${RECOV?'Créer une nouvelle clé de secours':'Créer ma clé de secours'}</button>`}</div>`:''}
+  ${pushCard(2)}
   <div class="card rise" style="--i:2"><h3>Sauvegarde</h3><p class="sub">${true?(netState==='ok'?'Tout est enregistré en ligne sur le serveur Hybrid Perf. Tes athlètes voient leurs plannings à jour et tu reçois leurs messages et retours automatiquement.':'Pas de connexion pour l’instant : tes modifications sont gardées sur ce téléphone et partiront dès que la connexion revient.'):cloudOn?(cloudState==='err'?'La sauvegarde en ligne a échoué, elle réessaiera à la prochaine modification. Tes données restent aussi sur ce téléphone.':'Tes athlètes, plannings et messages sont sauvegardés en ligne sur ton compte Claude, en privé. Tu les retrouves même si l’appli se recharge ou depuis un autre appareil connecté à ton compte.'):'Pas de sauvegarde en ligne ici : tout est enregistré sur ce téléphone uniquement'+(storageOk?'':' (et la sauvegarde y est bloquée)')+'.'}</p></div>`;
 }
 
@@ -606,7 +609,7 @@ function sendPlan(){
   const v=ui.voice,a=ath(v.aid);const ss=v.sessions.slice().sort((x,y)=>x.date.localeCompare(y.date));if(!ss.length)return;
   ss.forEach(s=>db.sessions.push({...clone(s),id:uid(),aid:a.id,done:false,rpe:0,real:'',fb:'',link:'',pain:false,painWhere:'',seen:true,doneAt:0}));
   db.msgs.push({id:uid(),aid:a.id,from:'coach',text:`Ton planning est en ligne : ${ss.length} séance${ss.length>1?'s':''} à partir du ${fShort(ss[0].date)}.`,ts:Date.now(),sid:null,rc:true,ra:false});
-  save();try{localStorage.removeItem('hp_voice_'+a.id)}catch(e){}toast(`Planning envoyé à ${first(a.name)}`);ui.voice=null;go('c-athlete',{aid:a.id,week:monday(ss[0].date),day:null,aTab:'table'});
+  save();notifyAth(a.id,'Ton planning est prêt',`${ss.length} séance${ss.length>1?'s':''} à partir du ${fShort(ss[0].date)}. Ouvre Hybrid Perf pour le voir.`,'plan');try{localStorage.removeItem('hp_voice_'+a.id)}catch(e){}toast(`Planning envoyé à ${first(a.name)}`);ui.voice=null;go('c-athlete',{aid:a.id,week:monday(ss[0].date),day:null,aTab:'table'});
 }
 
 
@@ -757,7 +760,7 @@ async function coachLogin(code,code2){
     const ok=await rpc('hp_coach_setup',{code});if(!ok){COACH_CFG=true;ui.err='Un mot de passe coach existe déjà. Entre-le pour te connecter.';return render()}
     COACH_CFG=true;
   }else{const ok=await rpc('hp_coach_login',{code});if(!ok){ui.err='Mot de passe incorrect.';return render()}}
-  LS.set('hp_coach_code',code);LS.set('hp_athlete',null);ui.role='coach';ui.me=null;keep();lastDepth=0;ui.view='c-home';
+  LS.set('hp_coach_code',code);LS.set('hp_athlete',null);ui.role='coach';ui.me=null;keep();lastDepth=0;ui.view='c-home';setTimeout(()=>pushSubscribe(false),500);
   db={v:2,athletes:[],sessions:[],models:[],msgs:[]};markSynced();await coachPull(true);render('fade');checkRecovery();
 }
 /* Athlète */
@@ -778,7 +781,7 @@ async function athleteLogin(aid,pin){
   const r=await rpc('hp_athlete_pull',{a:aid,p:pin});if(r===null){ui.err='Mot de passe incorrect. Vérifie celui que ton coach t’a donné.';return render()}
   LS.set('hp_athlete',{aid,pin});LS.set('hp_coach_code',null);
   db={v:2,athletes:[{...r.a,pin}],sessions:r.sessions||[],msgs:(r.msgs||[]).sort((a,b)=>(a.ts||0)-(b.ts||0)),models:[]};localSave();
-  ui.role='athlete';ui.me=aid;keep();lastDepth=0;ui.view='a-home';ui.week=monday(today());render('fade');
+  ui.role='athlete';ui.me=aid;keep();lastDepth=0;ui.view='a-home';ui.week=monday(today());render('fade');pushSubscribe(false);
 }
 function queue(op){const q=LS.get(QKEY)||[];q.push(op);LS.set(QKEY,q);flushQueue()}
 async function flushQueue(){const cr=LS.get('hp_athlete');let q=LS.get(QKEY)||[];if(!cr||!q.length)return;
@@ -787,9 +790,42 @@ async function flushQueue(){const cr=LS.get('hp_athlete');let q=LS.get(QKEY)||[]
       else if(op.t==='msg')await rpc('hp_athlete_msg',{a:cr.aid,p:cr.pin,msg:op.msg});
       else if(op.t==='read')await rpc('hp_athlete_read',{a:cr.aid,p:cr.pin});
       q.shift();LS.set(QKEY,q);setNet('ok');
+      if(op.t==='msg')notifyCoach('msg',op.msg&&op.msg.text);else if(op.t==='fb')notifyCoach('fb',(op.msg&&op.msg.d?op.msg.d.title+(op.msg.d.rpe?' · RPE '+op.msg.d.rpe:''):'')+(op.fb&&op.fb.fb?' — '+op.fb.fb:''));
     }catch(e){setNet('off');return}}
 }
 
+
+/* ===== Notifications sur le téléphone (Web Push gratuit) ===== */
+const PUSH_URL=SB_URL+'/functions/v1/hp-push';let PUSH=null,swReg=null;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=window.matchMedia&&matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function pushCreds(){if(ui.role==='coach')return {code:LS.get('hp_coach_code')};const cr=LS.get('hp_athlete');return cr?{a:cr.aid,p:cr.pin}:null}
+async function pushCall(o){const r=await fetch(PUSH_URL,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(o)});return r.json()}
+function pushState(){
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))return isIOS&&!standalone?'ios':'none';
+  if(Notification.permission==='denied')return 'denied';
+  return PUSH||'off';
+}
+function b64key(k){const p='='.repeat((4-k.length%4)%4),b=atob((k+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))}
+async function getReg(){if(swReg)return swReg;swReg=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;return swReg}
+async function pushSubscribe(ask){
+  try{const cr=pushCreds();if(!cr)return;
+    if(ask){const perm=await Notification.requestPermission();if(perm!=='granted'){PUSH='off';return}}
+    else if(Notification.permission!=='granted')return;
+    const reg=await getReg();let sub=await reg.pushManager.getSubscription();
+    if(!sub){const k=await pushCall({action:'key'});sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64key(k.publicKey)})}
+    const r=await pushCall({action:'subscribe',...cr,sub:sub.toJSON()});PUSH=r&&r.ok?'on':'off';
+  }catch(e){console.warn(e);PUSH='err'}
+}
+async function enablePush(b){if(b){b.disabled=true;b.textContent='Activation…'}await pushSubscribe(true);
+  toast(PUSH==='on'?'Notifications activées':PUSH==='err'?'Les notifications n’ont pas pu être activées. Réessaie.':'Notifications non autorisées');render('fade')}
+function pushCard(i=2){const st=pushState();if(st==='on')return ui.view==='settings'?`<div class="card rise" style="--i:${i}"><div class="row">${I('bell')}<h3>Notifications</h3></div><p class="sub">Activées sur ce téléphone.</p></div>`:'';
+  const who=ui.role==='coach'?'quand un athlète t’écrit ou envoie un retour de séance':'quand ton coach t’envoie ton planning ou un message';
+  const txt=st==='ios'?'Pour recevoir les notifications sur iPhone, ouvre Hybrid Perf depuis son icône sur ton écran d’accueil (Partager puis « Sur l’écran d’accueil »), puis reviens ici.':st==='denied'?'Les notifications sont bloquées pour Hybrid Perf. Autorise-les dans les réglages du téléphone (Notifications), puis rouvre l’appli.':st==='none'?'Ce navigateur ne gère pas les notifications. Sur iPhone, utilise Safari et ajoute l’appli à l’écran d’accueil.':'Reçois une notification '+who+'.';
+  return `<div class="card rise" style="--i:${i}"><div class="row">${I('bell')}<h3>Notifications</h3></div><p class="sub">${txt}</p>${st==='off'||st==='err'?`<button class="btn full" data-a="enablePush">Activer les notifications</button>`:''}</div>`}
+function notifyAth(aid,title,body,tag){const code=LS.get('hp_coach_code');if(!code||!aid)return;
+  setTimeout(async()=>{try{if(hasPending())await pushNow()}catch(e){}try{await pushCall({action:'send',code,target:aid,title,body,tag})}catch(e){}},1200)}
+function notifyCoach(kind,body){const cr=LS.get('hp_athlete');if(!cr)return;pushCall({action:'send',a:cr.aid,p:cr.pin,kind,body:String(body||'').slice(0,160),tag:'ath-'+cr.aid}).catch(()=>{})}
 /* ===== Mot de passe oublié ===== */
 let RECOV=null;
 async function checkRecovery(){const code=LS.get('hp_coach_code');if(!code)return;try{RECOV=await rpc('hp_coach_has_recovery',{code});if(ui.role==='coach'&&(ui.view==='c-home'||ui.view==='settings')&&safeToRefresh())render('fade')}catch(e){}}
@@ -829,6 +865,7 @@ async function boot(){
   else if(LS.get('hp_athlete')){const cr=LS.get('hp_athlete');ui.role='athlete';ui.me=cr.aid;if(!ROUTES[ui.view]||!ui.view.startsWith('a-'))ui.view='a-home';
     if(!ath(cr.aid))db.athletes=[{id:cr.aid,name:'',pin:cr.pin}];render('fade');athletePull()}
   else{ui.role=null;render('fade')}
+  if('serviceWorker' in navigator)getReg().then(()=>{if(ui.role)pushSubscribe(false).then(()=>{if(PUSH==='on'&&safeToRefresh())render('fade')})}).catch(()=>{});
   setInterval(()=>{if(document.visibilityState!=='visible')return;if(ui.role==='coach')coachPull();else if(ui.role==='athlete')athletePull(true)},20000);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(ui.role==='coach')coachPull();else if(ui.role==='athlete')athletePull(true)}});
 }
@@ -907,6 +944,7 @@ document.addEventListener('click',ev=>{
     case 'forgot':forgotPanel();break;
     case 'doForgot':doForgot();break;
     case 'newRec':newRecovery(b);break;
+    case 'enablePush':enablePush(b);break;
     case 'copyRec':navigator.clipboard&&navigator.clipboard.writeText(ui.recKey).then(()=>{b.textContent='Clé copiée'},()=>{});break;
     case 'resetPw':{db.msgs.forEach(m=>{if(m.kind==='forgot'&&m.aid===id)m.rc=true});save();ui.aid=id;go('c-aform',{draft:{...ath(id),pin:''},err:''});toast('Choisis son nouveau mot de passe');break}
     case 'copyCode':{const t=$('#codeBox');const done=()=>{b.textContent='Code copié';toast('Code copié, colle-le dans WhatsApp ou SMS')};
@@ -997,7 +1035,7 @@ document.addEventListener('submit',async ev=>{
     if(!s.blocks.some(b=>b.steps.length)){ui.err='Ajoute au moins une étape dans un bloc.';return render('fade')}
     const x={...clone(s),title:s.title.trim(),dur:+s.dur||0};delete x.model;
     if(x._v){const k=x._v.k;delete x._v;x.id=null;if(k===null||k===undefined)ui.voice.sessions.push(x);else ui.voice.sessions[k]=x;toast('Séance du jour mise à jour');return go('c-voice')}
-    if(x.id){Object.assign(sess(x.id),x);toast('Séance enregistrée')}else{x.id=uid();db.sessions.push(x);toast('Séance publiée pour '+first(ath(x.aid)?.name))}
+    if(x.id){Object.assign(sess(x.id),x);toast('Séance enregistrée')}else{x.id=uid();db.sessions.push(x);toast('Séance publiée pour '+first(ath(x.aid)?.name));notifyAth(x.aid,'Nouvelle séance',`${x.title||'Séance'} · ${fDay(x.date)}`,'plan')}
     save();return go('c-athlete',{week:monday(x.date),day:null,aTab:'plan'})}
   if(f.id==='fbForm'){const d=ui.draft;
     if(!d.rpe){ui.err='Indique ton effort ressenti (RPE).';return render('fade')}
@@ -1008,7 +1046,7 @@ document.addEventListener('submit',async ev=>{
     toast(upd?'Retour mis à jour et envoyé à ton coach':'Séance validée, ton coach reçoit ton retour');return go('a-home')}
   if(f.id==='msgForm'){const t=f.t.value.trim();if(!t)return;
     const coach=ui.role==='coach',aid=coach?(ui.view==='c-session'?sess(ui.sid).aid:ui.aid):ui.me,sid=/session/.test(ui.view)?ui.sid:null;
-    const nm={id:uid(),aid,from:coach?'coach':'athlete',text:t,ts:Date.now(),sid,rc:coach,ra:!coach};db.msgs.push(nm);save();if(!coach)queue({t:'msg',msg:nm});render('fade')}
+    const nm={id:uid(),aid,from:coach?'coach':'athlete',text:t,ts:Date.now(),sid,rc:coach,ra:!coach};db.msgs.push(nm);save();if(!coach)queue({t:'msg',msg:nm});else notifyAth(aid,'Message de ton coach',t,'msg');render('fade')}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeFullPlan();closeSheet();document.body.classList.remove('menu')}if(e.key==='Enter'&&!e.shiftKey&&e.target.closest('#msgForm')){e.preventDefault();e.target.form.requestSubmit()}});
 addEventListener('scroll',()=>{const t=$('.top');if(t)t.classList.toggle('scrolled',scrollY>8)},{passive:true});
