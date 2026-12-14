@@ -43,7 +43,7 @@ function zoneInfo(a,z,sport){
     if(Z.k10){const v=a.vma-Z.k10;if(v>0)o.pace=`${pace(3600/v)}/km (${String(Math.round(v*10)/10).replace('.',',')} km/h)`}
     else if(Z.max)o.pace=`${pace(p(Z.v[1]))}–${pace(p(Z.v[0]))}/km, pas plus vite`;
     else o.pace=`${pace(p(Z.v[0]))}–${pace(p(Z.v[1]))}/km`}
-  if(+a.fcmax>0){const r=+a.fcrepos||60,res=a.fcmax-r;o.hr=`${Math.round(r+res*Z.h[0]/100)}–${Math.round(r+res*Z.h[1]/100)} bpm`}
+  if(+a.fcmax>0){const r=+a.fcrepos||60,res=a.fcmax-r,lo=Math.round(r+res*Z.h[0]/100),hi=Math.round(r+res*Z.h[1]/100);o.hr=Z.max?`${hi} bpm max`:`${lo}–${hi} bpm`}
   return o;
 }
 
