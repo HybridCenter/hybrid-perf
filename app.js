@@ -262,8 +262,8 @@ function vLogin(){
     <div class="seg" role="group" aria-label="Type de compte"><button type="button" data-a="lrole" data-v="coach" aria-pressed="${c}">Coach</button><button type="button" data-a="lrole" data-v="athlete" aria-pressed="${!c}">Athlète</button></div>
     ${c||(ROSTER&&ROSTER.list.length)?'':`<button type="button" class="ghost" data-a="importPlan">Première fois ? Colle le code de ton coach</button><span class="small">Déjà connecté sur ce téléphone ? Choisis ton nom :</span>`}
     ${c?'':`<label>Athlète<select name="aid">${ROSTER&&ROSTER.list.length?ROSTER.list.map(a=>`<option value="r:${esc(a.id)}">${esc(a.name)}</option>`).join(''):db.athletes.length?db.athletes.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join(''):'<option value="">Aucun athlète</option>'}</select></label>`}
-    ${c?(COACH_CFG===false?`<p class="sub">Première connexion : choisis ton code coach (6 caractères minimum). C’est lui qui protège ton espace.</p><label>Nouveau code coach<input name="pin" type="password" autocomplete="new-password" minlength="6" required></label><label>Confirme le code<input name="pin2" type="password" autocomplete="new-password" required></label>`:`<label>Code coach<input name="pin" type="password" autocomplete="current-password" required></label>`)
-      :`<label>Code à 4 chiffres<input name="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" required></label>`}
+    ${c?(COACH_CFG===false?`<p class="sub">Première connexion : choisis ton mot de passe coach (8 caractères minimum, avec des lettres et des chiffres). C’est lui qui protège ton espace.</p><label>Nouveau mot de passe<input name="pin" type="password" autocomplete="new-password" minlength="6" required></label><label>Confirme le mot de passe<input name="pin2" type="password" autocomplete="new-password" required></label>`:`<label>Mot de passe<input name="pin" type="password" autocomplete="current-password" required></label>`)
+      :`<label>Mot de passe<input name="pin" type="password" autocomplete="current-password" required></label>`}
     ${ui.err?`<div class="err" role="alert">${esc(ui.err)}</div>`:''}
     <button class="btn full">Entrer</button>
   </form>
@@ -312,7 +312,7 @@ function vCAForm(){
   <form class="stack" id="aForm">
     <label>Nom et prénom<input name="name" value="${esc(a.name)}" required autocomplete="off"></label>
     <div class="grid2"><label>Discipline<select name="disc">${Object.entries(DISC).map(([k,l])=>`<option value="${k}" ${a.disc===k?'selected':''}>${l}</option>`).join('')}</select></label>
-    <label>Code de connexion<input name="pin" inputmode="numeric" maxlength="4" value="${esc(a.pin)}" required placeholder="4 chiffres"></label></div>
+    <label>Mot de passe de l’athlète<input name="pin" autocomplete="off" value="${esc(a.pin)}" required placeholder="6 caractères minimum"></label></div>
     <label>Objectif<input name="goal" value="${esc(a.goal)}" placeholder="Ex. Hyrox Pro sous 1 h 10"></label>
     <div class="grid2"><label>Course visée<input name="race" value="${esc(a.race)}"></label><label>Date de la course<input type="date" name="raceDate" value="${esc(a.raceDate)}"></label></div>
     <div class="card"><h3>Repères physiologiques</h3><p class="small">Ils servent à calculer ses allures et ses zones cardiaques dans chaque séance.</p>
@@ -443,6 +443,13 @@ function planTable(sessions,start,weeks,a,mode){
 
 /* ================= Programmation au micro (jour par jour) ================= */
 let DICT=null,SAMPLE=null,listening=false;
+/* Mise en forme par Gemini (gratuit) via la fonction Supabase hp-format */
+{const f=async()=>{throw new Error('use json')};f.json=async(prompt)=>{
+  const code=LS.get('hp_coach_code');const r=await fetch(SB_URL+'/functions/v1/hp-format',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({code,prompt})});
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok||!j||j.error){const e=new Error((j&&j.error)||'http '+r.status);e.code=j&&j.error==='no_key'?'no_key':r.status===429?'rate_limited':'fail';throw e}
+  let t=String(j.text||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/```\s*$/,'');return JSON.parse(t)};
+ SAMPLE=f;}
 setTimeout(()=>{if(DICT)return;const d=browserDictation();if(!d)return;DICT=d;
   DICT.onPartial(({text})=>{const v=ui.voice;if(!v||!v.micDay)return;const l=$('#l-'+v.micDay);if(l)l.textContent=text});
   DICT.onFinal(({text})=>{const v=ui.voice;if(!v||!v.micDay||!text)return;const d=vDay(v.micDay);d.text=(d.text?d.text.trim()+' ':'')+text.trim();d.dirty=true;const ta=$('#t-'+v.micDay);if(ta)ta.value=d.text;const l=$('#l-'+v.micDay);if(l)l.textContent=''});
@@ -493,7 +500,7 @@ function vVoice(){
   <div class="stack tight"><span class="label">Durée du planning</span><div class="seg" role="group" aria-label="Durée">${[1,2,3].map(n=>`<button type="button" data-a="vWeeks" data-v="${n}" aria-pressed="${v.weeks===n}">${n} semaine${n>1?'s':''}</button>`).join('')}</div></div>
   <label>À partir de la semaine du<input type="date" id="vStart" value="${esc(v.start)}"></label>
   <p class="sub">Dicte tout le planning d’un coup avec le grand micro : le tableau se remplit jour par jour.</p>
-  ${SAMPLE?'':`<div class="warnbox">La mise en forme automatique de la dictée n’est pas encore branchée sur cette version : dicte ton texte puis utilise « Saisir à la main » pour chaque jour.</div>`}
+
   ${allCard()}<div class="stack tight"><h2>Le planning</h2><span class="sub">Touche le micro d’un jour pour le dicter ou le corriger, sans toucher aux autres.</span></div>
   <div id="vTable" class="stack">${planTable(v.sessions,monday(v.start),v.weeks,a,'voice')}</div>${sendBtn()}`;
 }
@@ -532,7 +539,7 @@ async function formatAll(){
     else{v.sessions=v.sessions.filter(x=>!dates.includes(x.date)).concat(r.sessions);d.warnings=r.warnings;d.dirty=false;
       dates.forEach(dt=>{const dd=vDay(dt);dd.text=src[dt]||'';dd.dirty=false;dd.err='';dd.warnings=[]});
       toast(`${r.sessions.length} séance${r.sessions.length>1?'s':''} réparties sur ${v.weeks} semaine${v.weeks>1?'s':''}`)}
-  }catch(e){d.err=e&&e.code==='rate_limited'?'Trop de demandes d’un coup : réessaie dans une minute.':e&&e.code==='not_granted'?'La mise en forme a été refusée. Autorise-la pour l’utiliser.':'La mise en forme n’a pas marché. Réessaie.'}
+  }catch(e){d.err=e&&e.code==='no_key'?'La clé Gemini n’est pas encore installée sur le serveur.':e&&e.code==='rate_limited'?'Trop de demandes d’un coup : réessaie dans une minute.':e&&e.code==='not_granted'?'La mise en forme a été refusée. Autorise-la pour l’utiliser.':'La mise en forme n’a pas marché. Réessaie.'}
   d.status='idle';if(ui.view==='c-voice')render('fade');
 }
 
@@ -586,7 +593,7 @@ async function formatDay(dt){
     if(ui.voice!==v)return;
     if(!r.sessions.length){d.err='Je n’ai pas réussi à lire une séance dans ce texte. Corrige-le et relance, ou saisis-la à la main.';d.warnings=r.warnings}
     else{v.sessions=v.sessions.filter(s=>s.date!==dt).concat(r.sessions);d.warnings=r.warnings;d.dirty=false;if(!r.warnings.length&&ui.sheetDay===dt){closeSheet();toast(fDay(dt)+' mis à jour')}}
-  }catch(e){d.err=e&&e.code==='rate_limited'?'Trop de demandes d’un coup : réessaie dans une minute.':e&&e.code==='not_granted'?'La mise en forme a été refusée. Autorise-la pour l’utiliser.':'La mise en forme n’a pas marché. Réessaie.'}
+  }catch(e){d.err=e&&e.code==='no_key'?'La clé Gemini n’est pas encore installée sur le serveur.':e&&e.code==='rate_limited'?'Trop de demandes d’un coup : réessaie dans une minute.':e&&e.code==='not_granted'?'La mise en forme a été refusée. Autorise-la pour l’utiliser.':'La mise en forme n’a pas marché. Réessaie.'}
   d.status='idle';if(ui.view==='c-voice')drawDay(dt);
 }
 function sendPlan(){
@@ -736,14 +743,14 @@ async function coachPull(force){
     return true;
   }catch(e){console.warn(e);setNet('off');return true}
 }
-function coachKicked(){LS.set('hp_coach_code',null);ui.role=null;ui.err='Ton code coach a changé ou n’est plus valable. Reconnecte-toi.';render()}
+function coachKicked(){LS.set('hp_coach_code',null);ui.role=null;ui.err='Ton mot de passe a changé ou n’est plus valable. Reconnecte-toi.';render()}
 async function coachLogin(code,code2){
   if(COACH_CFG===false){
-    if(String(code).length<6){ui.err='Ton code coach doit faire au moins 6 caractères.';return render()}
-    if(code!==code2){ui.err='Les deux codes ne sont pas identiques.';return render()}
-    const ok=await rpc('hp_coach_setup',{code});if(!ok){COACH_CFG=true;ui.err='Un code coach existe déjà. Entre-le pour te connecter.';return render()}
+    if(String(code).length<8||!/[A-Za-z]/.test(code)||!/\d/.test(code)){ui.err='Ton mot de passe doit faire au moins 8 caractères, avec des lettres et des chiffres.';return render()}
+    if(code!==code2){ui.err='Les deux mots de passe ne sont pas identiques.';return render()}
+    const ok=await rpc('hp_coach_setup',{code});if(!ok){COACH_CFG=true;ui.err='Un mot de passe coach existe déjà. Entre-le pour te connecter.';return render()}
     COACH_CFG=true;
-  }else{const ok=await rpc('hp_coach_login',{code});if(!ok){ui.err='Code coach incorrect.';return render()}}
+  }else{const ok=await rpc('hp_coach_login',{code});if(!ok){ui.err='Mot de passe incorrect.';return render()}}
   LS.set('hp_coach_code',code);LS.set('hp_athlete',null);ui.role='coach';ui.me=null;keep();lastDepth=0;ui.view='c-home';
   db={v:2,athletes:[],sessions:[],models:[],msgs:[]};markSynced();await coachPull(true);render('fade');
 }
@@ -751,7 +758,7 @@ async function coachLogin(code,code2){
 const QKEY='hp_queue';
 async function athletePull(silent){
   const cr=LS.get('hp_athlete');if(!cr)return false;
-  try{const r=await rpc('hp_athlete_pull',{a:cr.aid,p:cr.pin});if(r===null){LS.set('hp_athlete',null);if(!silent){ui.err='Code incorrect. Vérifie le code que ton coach t’a donné.'}ui.role=null;render();return false}
+  try{const r=await rpc('hp_athlete_pull',{a:cr.aid,p:cr.pin});if(r===null){LS.set('hp_athlete',null);if(!silent){ui.err='Mot de passe incorrect. Vérifie celui que ton coach t’a donné.'}ui.role=null;render();return false}
     await flushQueue();
     const local=new Map(db.sessions.map(s=>[s.id,s]));
     const ss=(r.sessions||[]).map(s=>{const l=local.get(s.id);if(l&&l.done&&(l.doneAt||0)>(s.doneAt||0))FBK.forEach(k=>s[k]=l[k]);return s});
@@ -762,7 +769,7 @@ async function athletePull(silent){
   }catch(e){console.warn(e);setNet('off');return true}
 }
 async function athleteLogin(aid,pin){
-  const r=await rpc('hp_athlete_pull',{a:aid,p:pin});if(r===null){ui.err='Code incorrect. Vérifie le code que ton coach t’a donné.';return render()}
+  const r=await rpc('hp_athlete_pull',{a:aid,p:pin});if(r===null){ui.err='Mot de passe incorrect. Vérifie celui que ton coach t’a donné.';return render()}
   LS.set('hp_athlete',{aid,pin});LS.set('hp_coach_code',null);
   db={v:2,athletes:[{...r.a,pin}],sessions:r.sessions||[],msgs:(r.msgs||[]).sort((a,b)=>(a.ts||0)-(b.ts||0)),models:[]};localSave();
   ui.role='athlete';ui.me=aid;keep();lastDepth=0;ui.view='a-home';ui.week=monday(today());render('fade');
@@ -929,14 +936,15 @@ document.addEventListener('submit',async ev=>{
     catch(e){console.warn(e);ui.err=/too_many/.test(e.message)?'Trop d’essais. Attends quelques minutes avant de réessayer.':'Pas de connexion internet. Réessaie dans un instant.';return render()}
     if(String(d.aid).startsWith('r:')){const id=d.aid.slice(2);const btn=f.querySelector('.btn');if(btn){btn.disabled=true;btn.textContent='Connexion…'}
       try{const la=ath(id);let a;if(la&&la.pin===d.pin&&!CDB)a=la;else a=await rosterLogin(id,d.pin);ui.role='athlete';ui.me=a.id;keep();lastDepth=0;ui.view='a-home';ui.week=monday(today());return render('fade')}
-      catch(e){ui.err=e.message==='pin'?'Code incorrect. Vérifie le code que ton coach t’a donné.':'Impossible de charger ton planning. Vérifie ta connexion et réessaie.';return render()}}
+      catch(e){ui.err=e.message==='pin'?'Mot de passe incorrect. Vérifie celui que ton coach t’a donné.':'Impossible de charger ton planning. Vérifie ta connexion et réessaie.';return render()}}
     const a=ath(d.aid);if(!a){ui.err='Choisis ton nom dans la liste.';return render()}
     if(a.pin!==d.pin){ui.err=db.athletes.some(x=>x.pin===d.pin)?'Ce code ne correspond pas au nom choisi.':'Ton nom n’est pas encore sur ce téléphone. La première fois, touche « Première fois ? Colle le code de ton coach » et colle le long code (il commence par HPZ) que ton coach t’a envoyé.';return render()}
     ui.role='athlete';ui.me=a.id;keep();lastDepth=0;ui.view='a-home';ui.week=monday(today());return render('fade')}
   if(f.id==='aForm'){const d=Object.fromEntries(new FormData(f));Object.assign(ui.draft,d);
     if(!d.name.trim()){ui.err='Indique le nom de l’athlète.';return render('fade')}
-    if(!/^\d{4}$/.test(d.pin)){ui.err='Le code doit faire 4 chiffres.';return render('fade')}
-    if(d.pin===COACH_PIN||db.athletes.some(x=>x.pin===d.pin&&x.id!==ui.draft.id)){ui.err='Ce code est déjà utilisé. Choisis-en un autre.';return render('fade')}
+    if(String(d.pin).trim().length<6){ui.err='Le mot de passe doit faire au moins 6 caractères (lettres et/ou chiffres).';return render('fade')}
+    d.pin=String(d.pin).trim();
+    if(d.pin===COACH_PIN||db.athletes.some(x=>x.pin===d.pin&&x.id!==ui.draft.id)){ui.err='Ce mot de passe est déjà utilisé par un autre athlète. Choisis-en un autre.';return render('fade')}
     const x={...ui.draft,name:d.name.trim(),vma:+d.vma||'',fcmax:+d.fcmax||'',fcrepos:+d.fcrepos||''};
     if(x.id){Object.assign(ath(x.id),x);save();toast('Profil enregistré');return go('c-athlete')}
     x.id=uid();db.athletes.push(x);save();toast('Compte athlète créé');return go('c-athlete',{aid:x.id,week:monday(today()),day:null,aTab:'plan'})}
