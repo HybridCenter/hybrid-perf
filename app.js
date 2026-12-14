@@ -44,7 +44,7 @@ function zoneInfo(a,z,sport){
     else if(Z.exact)o.pace=`${pace(3600/a.vma)}/km (${String(a.vma).replace('.',',')} km/h)`;
     else if(Z.max)o.pace=`${pace(p(Z.v[1]))}–${pace(p(Z.v[0]))}/km, pas plus vite`;
     else o.pace=`${pace(p(Z.v[0]))}–${pace(p(Z.v[1]))}/km`}
-  if(+a.fcmax>0){const r=+a.fcrepos||60,res=a.fcmax-r,lo=Math.round(r+res*Z.h[0]/100),hi=Math.round(r+res*Z.h[1]/100);o.hr=Z.max?`${hi} bpm max`:`${lo}–${hi} bpm`}
+  if(+a.fcmax>0){const r=+a.fcrepos||60,res=a.fcmax-r,lo=Math.round(r+res*Z.h[0]/100),hi=Math.round(r+res*Z.h[1]/100);o.hr=Z.max?`${Math.round(a.fcmax*0.70)} bpm max`:`${lo}–${hi} bpm`}
   return o;
 }
 
@@ -243,7 +243,7 @@ function blocksView(s,a){
 function zonesView(a){
   if(!(+a.vma>0)&&!(+a.fcmax>0))return `<div class="empty">Pas encore de VMA ni de FC max. Renseigne-les dans le profil pour calculer les zones.</div>`;
   return `<div class="zones">${ZALL.map((z,i)=>{const o=zoneInfo(a,z);return `<div class="zrow rise" style="--i:${i+1}"><span class="zb zbar" style="--zc:${o.c};--i:${i+1}">${o.lab}</span><span><b>${o.n}</b><span class="small" style="display:block">${z===6?'VMA − 1,5 km/h':ZN[z].exact?'100 % VMA':ZN[z].max?'62,5–65 % VMA, jamais plus vite':ZN[z].v[0]+'–'+ZN[z].v[1]+' % VMA'}</span></span><span class="v">${o.pace||'—'}<span>${o.hr||''}</span></span></div>`}).join('')}</div>
-  <p class="small">VMA ${esc(a.vma||'—')} km/h · FC max ${esc(a.fcmax||'—')} · FC repos ${esc(a.fcrepos||'—')}. FC calculée par la méthode de Karvonen. En trail, pas d’allure : on suit l’intensité.</p>`;
+  <p class="small">VMA ${esc(a.vma||'—')} km/h · FC max ${esc(a.fcmax||'—')} · FC repos ${esc(a.fcrepos||'—')}. Zone 2 : 70 % de la FC max à ne pas dépasser. Autres zones : méthode de Karvonen. En trail, pas d’allure : on suit l’intensité.</p>`;
 }
 function thread(aid,me,sid){
   const l=db.msgs.filter(m=>m.aid===aid&&(sid===undefined||m.sid===sid)).sort((a,b)=>a.ts-b.ts);
