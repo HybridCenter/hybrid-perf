@@ -5,7 +5,7 @@ const SPORTS={hyrox:['Hyrox','#F2C14E'],course:['Course à pied','#5EC8D8'],trai
 const DISC={hyrox:'Hyrox',trail:'Trail',course:'Course sur route',mixte:'Hyrox + course'};
 const CATS={run:'Course',hyrox:'Stations Hyrox',ergo:'Ergos',renfo:'Renfo',rec:'Récup',free:'Libre'};
 const EX={
-  run:{n:'Course',c:'run',u:['km','m','min']},hill:{n:'Course en côte',c:'run',u:['min','m','s']},
+  run:{n:'Course',c:'run',u:['km','m','min','s']},hill:{n:'Course en côte',c:'run',u:['min','m','s']},
   ski:{n:'SkiErg',c:'hyrox',u:['m','cal','min']},push:{n:'Sled push',c:'hyrox',u:['m'],l:1},pull:{n:'Sled pull',c:'hyrox',u:['m'],l:1},
   bbj:{n:'Burpee broad jump',c:'hyrox',u:['m','rép.']},row:{n:'Rameur',c:'hyrox',u:['m','cal','min']},farm:{n:'Farmers carry',c:'hyrox',u:['m'],l:1},
   lunge:{n:'Sandbag lunges',c:'hyrox',u:['m'],l:1},wb:{n:'Wall balls',c:'hyrox',u:['rép.'],l:1},
@@ -567,6 +567,7 @@ Règles :
 - sport : « hyrox » UNIQUEMENT si le coach dit Hyrox (ou une simulation Hyrox) ; renforcement musculaire, muscu, circuit, gainage → « renfo » ; « course », « trail », « ergo » (séance uniquement sur ergos) ou « repos ». Ne mets jamais le mot Hyrox dans le titre si le coach ne l'a pas dit.
 - N'invente rien qui n'est pas dit, sauf la durée totale estimée (dur, en minutes).
 - blocks dans l'ordre : nomme-les « Échauffement », « Corps de séance » (ou le nom donné : « Série 1 », « Circuit »…), « Retour au calme ». reps = nombre de tours du bloc (1 par défaut). Ne crée un échauffement ou un retour au calme que s'il est dicté.
+- Unités : respecte exactement l'unité dictée. « 30 secondes », « 30 s », « 30/30 » = 30 s ; « 1 minute » = min ; « 400 » ou « 400 mètres » = m ; « km », « bornes » = km. Ne transforme jamais des secondes en kilomètres.
 - steps : ex (clé de la liste ci-dessous ; sinon "free" avec label = nom de l'exercice), qty (nombre), unit (une unité autorisée pour cet exercice), zone (0 à 6), load (charge en kg, texte, vide si aucune), note (courte précision, sinon vide).
 - zone : 1 récup, 2 footing / endurance / EF (jamais plus vite que 65 % de la VMA), 3 tempo, 4 seuil, 5 VMA / fractionné court, 6 allure 10 km (« allure 10 », « allure 10 bornes », « allure 10K » = VMA moins 1,5 km/h) ; 0 pour les stations, le renfo, la récup, sauf précision du coach. N'écris jamais d'allure chiffrée dans les notes : l'appli calcule les allures elle-même à partir de la VMA.
 - Trail en montagne (sortie trail, D+, côtes, descentes) : sport « trail ». Il n'y a pas d'allure à tenir, seulement une intensité : choisis la zone d'après l'intensité dite par le coach (facile, endurance, tempo, seuil, dur…) et ne parle jamais d'allure.
@@ -584,12 +585,17 @@ ${text.trim()}
 Réponds uniquement avec un objet JSON :
 {"sessions":[{"date":"${dt}","sport":"course","title":"…","dur":45,"notes":"…","blocks":[{"name":"…","reps":1,"steps":[{"ex":"run","qty":45,"unit":"min","zone":2,"load":"","note":"","label":""}]}]}],"warnings":["…"]}`;
 }
+const UNITS=['km','m','min','s','cal','rép.'];
+function normUnit(u){u=String(u||'').trim().toLowerCase();
+  if(/^(s|sec|secs|seconde|secondes|")$/.test(u))return 's';if(/^(min|mn|minute|minutes|')$/.test(u))return 'min';
+  if(/^(km|kilomètre|kilomètres|kilometre|kilometres|bornes?)$/.test(u))return 'km';if(/^(m|mètre|mètres|metre|metres)$/.test(u))return 'm';
+  if(/^(cal|calorie|calories)$/.test(u))return 'cal';if(/^(rép\.?|rep|reps|répétitions?|repetitions?|fois)$/.test(u))return 'rép.';return u}
 function cleanPlan(r,dates){
   const ok=new Set(dates);const ss=[];
   for(const s of (r&&Array.isArray(r.sessions)?r.sessions:[])){
     if(!s)continue;const date=ok.has(s.date)?s.date:dates[0];
     const blocks=(Array.isArray(s.blocks)?s.blocks:[]).map(b=>({id:uid(),name:String(b&&b.name||'Bloc').slice(0,60),reps:Math.max(1,Math.min(50,parseInt(b&&b.reps)||1)),
-      steps:(Array.isArray(b&&b.steps)?b.steps:[]).map(st=>{st=st||{};let ex=EX[st.ex]?st.ex:'free';const e=EX[ex];let unit=e.u.includes(st.unit)?st.unit:e.u[0];
+      steps:(Array.isArray(b&&b.steps)?b.steps:[]).map(st=>{st=st||{};let ex=EX[st.ex]?st.ex:'free';const e=EX[ex];let unit=normUnit(st.unit);if(!e.u.includes(unit))unit=UNITS.includes(unit)?unit:e.u[0];
         return {id:uid(),ex,qty:+st.qty>0?Math.round(+st.qty*100)/100:'',unit,zone:Math.max(0,Math.min(6,parseInt(st.zone)||0)),load:st.load?String(st.load).slice(0,20):'',note:String(st.note||'').slice(0,120),label:ex==='free'?String(st.label||st.note||'Exercice').slice(0,60):''}})})).filter(b=>b.steps.length);
     if(!blocks.length)continue;
     ss.push({id:null,aid:ui.voice.aid,date,sport:SPORTS[s.sport]?s.sport:'course',title:String(s.title||'Séance').slice(0,80),dur:Math.max(0,Math.min(600,parseInt(s.dur)||0)),notes:String(s.notes||'').slice(0,800),blocks});
