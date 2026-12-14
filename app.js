@@ -264,8 +264,7 @@ function vLogin(){
   <div class="lockup">${LOGO(true)}<span class="sig">COACHING · HYROX · TRAIL · RUNNING</span></div>
   <form class="card" id="loginForm">
     <div class="seg" role="group" aria-label="Type de compte"><button type="button" data-a="lrole" data-v="coach" aria-pressed="${c}">Coach</button><button type="button" data-a="lrole" data-v="athlete" aria-pressed="${!c}">Athlète</button></div>
-    ${c||(ROSTER&&ROSTER.list.length)?'':`<button type="button" class="ghost" data-a="importPlan">Première fois ? Colle le code de ton coach</button><span class="small">Déjà connecté sur ce téléphone ? Choisis ton nom :</span>`}
-    ${c?'':`<label>Athlète<select name="aid">${ROSTER&&ROSTER.list.length?ROSTER.list.map(a=>`<option value="r:${esc(a.id)}">${esc(a.name)}</option>`).join(''):db.athletes.length?db.athletes.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join(''):'<option value="">Aucun athlète</option>'}</select></label>`}
+    ${c?'':`<label>Ton prénom et ton nom<input name="who" autocomplete="name" autocapitalize="words" value="${esc(LS.get('hp_who')||'')}" placeholder="Ex. Jessica Mathias" required></label>`}
     ${c?(COACH_CFG===false?`<p class="sub">Première connexion : choisis ton mot de passe coach (8 caractères minimum, avec des lettres et des chiffres). C’est lui qui protège ton espace.</p><label>Nouveau mot de passe<input name="pin" type="password" autocomplete="new-password" minlength="6" required></label><label>Confirme le mot de passe<input name="pin2" type="password" autocomplete="new-password" required></label>`:`<label>Mot de passe<input name="pin" type="password" autocomplete="current-password" required></label>`)
       :`<label>Mot de passe<input name="pin" type="password" autocomplete="current-password" required></label>`}
     ${ui.err?`<div class="err" role="alert">${esc(ui.err)}</div>`:''}
@@ -844,9 +843,8 @@ function forgotPanel(){
     <label>Confirme le mot de passe<input id="fgNew2" type="password" autocomplete="new-password"></label>
     <div id="fgErr"></div><button class="btn full" data-a="doForgot">Changer mon mot de passe</button>
     <p class="small">Pas de clé de secours ? Demande à Claude de réinitialiser ton mot de passe coach depuis ta base Supabase.</p>`);
-  else{const opts=ROSTER&&ROSTER.list.length?ROSTER.list.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join(''):'';
-    openPanel(`<h2>Mot de passe oublié</h2><p class="sub">Choisis ton nom : ton coach est prévenu tout de suite et te donnera un nouveau mot de passe.</p>
-    <label>Ton nom<select id="fgAth">${opts||'<option value="">Aucun athlète</option>'}</select></label><div id="fgErr"></div>
+  else{openPanel(`<h2>Mot de passe oublié</h2><p class="sub">Écris ton prénom et ton nom : ton coach est prévenu tout de suite et te donnera un nouveau mot de passe.</p>
+    <label>Ton prénom et ton nom<input id="fgAth" autocomplete="name" autocapitalize="words" value="${esc(LS.get('hp_who')||'')}" placeholder="Ex. Jessica Mathias"></label><div id="fgErr"></div>
     <button class="btn full" data-a="doForgot">Prévenir mon coach</button>`)}
 }
 async function doForgot(){
@@ -857,7 +855,8 @@ async function doForgot(){
       if(n!==n2){err.innerHTML='<div class="err">Les deux mots de passe ne sont pas identiques.</div>';return}
       const ok=await rpc('hp_coach_reset',{recovery:k,newcode:n});if(!ok){err.innerHTML='<div class="err">Clé de secours incorrecte.</div>';return}
       closeSheet();toast('Mot de passe changé');ui.err='';return coachLogin(n)}
-    const a=$('#fgAth').value;if(!a){err.innerHTML='<div class="err">Choisis ton nom.</div>';return}
+    const who=$('#fgAth').value.trim();if(who.split(/\s+/).length<2){err.innerHTML='<div class="err">Écris ton prénom et ton nom.</div>';return}
+    const fa=await rpc('hp_athlete_find',{q:who});if(!fa){err.innerHTML='<div class="err">Aucun compte à ce nom. Vérifie l’orthographe.</div>';return}const a=fa.id;
     await rpc('hp_athlete_forgot',{a});closeSheet();ui.err='';toast('Ton coach est prévenu. Il va te donner un nouveau mot de passe.');
   }catch(e){err.innerHTML=`<div class="err">${/too_many/.test(e.message)?'Trop d’essais. Attends quelques minutes.':'Pas de connexion internet. Réessaie.'}</div>`}
 }
@@ -865,7 +864,6 @@ async function doForgot(){
 /* Démarrage et rafraîchissement */
 async function boot(){
   try{const st=await rpc('hp_coach_status');COACH_CFG=!!(st&&st.configured)}catch(e){COACH_CFG=true;setNet('off')}
-  try{const r=await rpc('hp_roster');ROSTER={list:r||[]}}catch(e){}
   if(LS.get('hp_coach_code')){ui.role='coach';ui.me=null;if(!ROUTES[ui.view]||ui.view.startsWith('a-'))ui.view='c-home';markSynced();render('fade');coachPull(true);checkRecovery()}
   else if(LS.get('hp_athlete')){const cr=LS.get('hp_athlete');ui.role='athlete';ui.me=cr.aid;if(!ROUTES[ui.view]||!ui.view.startsWith('a-'))ui.view='a-home';
     if(!ath(cr.aid))db.athletes=[{id:cr.aid,name:'',pin:cr.pin}];render('fade');athletePull()}
@@ -1019,7 +1017,9 @@ document.addEventListener('submit',async ev=>{
   if(f.id==='loginForm'){const d=Object.fromEntries(new FormData(f));
     const btn0=f.querySelector('.btn');if(btn0){btn0.disabled=true;btn0.textContent='Connexion…'}
     try{if(ui.loginRole==='coach')return await coachLogin(d.pin,d.pin2);
-      const aid=String(d.aid||'').replace(/^r:/,'');if(!aid){ui.err='Choisis ton nom dans la liste.';return render()}return await athleteLogin(aid,d.pin)}
+      const who=String(d.who||'').trim();if(who.split(/\s+/).length<2){ui.err='Écris ton prénom et ton nom.';return render()}
+      const fa=await rpc('hp_athlete_find',{q:who});if(!fa){ui.err='Aucun compte à ce nom. Vérifie l’orthographe ou demande à ton coach.';return render()}
+      LS.set('hp_who',who);return await athleteLogin(fa.id,d.pin)}
     catch(e){console.warn(e);ui.err=/too_many/.test(e.message)?'Trop d’essais. Attends quelques minutes avant de réessayer.':'Pas de connexion internet. Réessaie dans un instant.';return render()}
     if(String(d.aid).startsWith('r:')){const id=d.aid.slice(2);const btn=f.querySelector('.btn');if(btn){btn.disabled=true;btn.textContent='Connexion…'}
       try{const la=ath(id);let a;if(la&&la.pin===d.pin&&!CDB)a=la;else a=await rosterLogin(id,d.pin);ui.role='athlete';ui.me=a.id;keep();lastDepth=0;ui.view='a-home';ui.week=monday(today());return render('fade')}
