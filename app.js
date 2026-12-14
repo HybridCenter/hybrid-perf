@@ -1,7 +1,7 @@
 {
 /* ================= Données ================= */
 const KEY='hybridperf_web_v1', COACH_PIN='----', COACH_NAME='Simon';
-const SPORTS={hyrox:['Hyrox','#F2C14E'],course:['Course à pied','#5EC8D8'],trail:['Trail','#A7D96C'],renfo:['Renforcement musculaire','#FF8FB1'],ergo:['Ergos','#B9A4FF'],repos:['Repos / mobilité','#A9B6BD']};
+const SPORTS={hyrox:['Hyrox','#F2C14E'],course:['Course à pied','#5EC8D8'],trail:['Trail','#A7D96C'],renfo:['Renforcement musculaire','#FF8FB1'],ergo:['Ergos','#B9A4FF'],velo:['Vélo / home trainer','#7FD1AE'],repos:['Repos / mobilité','#A9B6BD']};
 const DISC={hyrox:'Hyrox',trail:'Trail',course:'Course sur route',mixte:'Hyrox + course'};
 const CATS={run:'Course',hyrox:'Stations Hyrox',ergo:'Ergos',renfo:'Renfo',rec:'Récup',free:'Libre'};
 const EX={
@@ -565,7 +565,7 @@ Date de la séance : ${fDay(dt)} = ${dt}. Toutes les séances ont cette date.
 
 Règles :
 - En général une seule séance ; plusieurs seulement si le coach en dicte clairement plusieurs (ex. « matin … soir … »).
-- sport : « hyrox » UNIQUEMENT si le coach dit Hyrox (ou une simulation Hyrox) ; renforcement musculaire, muscu, circuit, gainage → « renfo » ; « course », « trail », « ergo » (séance uniquement sur ergos) ou « repos ». Ne mets jamais le mot Hyrox dans le titre si le coach ne l'a pas dit.
+- sport : « hyrox » UNIQUEMENT si le coach dit Hyrox (ou une simulation Hyrox) ; renforcement musculaire, muscu, circuit, gainage → « renfo » ; « course », « trail », « velo » (home trainer, vélo), « ergo » (séance uniquement sur ergos) ou « repos ». Ne mets jamais le mot Hyrox dans le titre si le coach ne l'a pas dit.
 - N'invente rien qui n'est pas dit, sauf la durée totale estimée (dur, en minutes).
 - blocks dans l'ordre : nomme-les « Échauffement », « Corps de séance » (ou le nom donné : « Série 1 », « Circuit »…), « Retour au calme ». reps = nombre de tours du bloc (1 par défaut). Ne crée un échauffement ou un retour au calme que s'il est dicté.
 - Renforcement musculaire (et stations) : la récupération entre les tours ou les exercices est PASSIVE : ex "rec", zone 0, note « passive ». Aucune zone.
@@ -730,8 +730,9 @@ const LS={get:k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e
 let COACH_CFG=null,SYNC={a:{},s:{},m:{},models:null,drafts:null},pushT=null,pushing=false,pushAgain=false,netState='ok';
 function setNet(st){netState=st;const b=$('#netbadge');if(b)b.hidden=st==='ok'}
 function draftsObj(){const o={};db.athletes.forEach(a=>{const v=LS.get('hp_voice_'+a.id);if(v)o[a.id]=v});return o}
+function saveSync(){LS.set('hp_sync',SYNC)}
 function markSynced(){SYNC={a:{},s:{},m:{},models:JSON.stringify(db.models),drafts:JSON.stringify(draftsObj())};
-  db.athletes.forEach(x=>SYNC.a[x.id]=JSON.stringify(x));db.sessions.forEach(x=>SYNC.s[x.id]=JSON.stringify(x));db.msgs.forEach(x=>SYNC.m[x.id]=JSON.stringify(x))}
+  db.athletes.forEach(x=>SYNC.a[x.id]=JSON.stringify(x));db.sessions.forEach(x=>SYNC.s[x.id]=JSON.stringify(x));db.msgs.forEach(x=>SYNC.m[x.id]=JSON.stringify(x));saveSync()}
 function schedulePush(){if(ui.role!=='coach')return;clearTimeout(pushT);pushT=setTimeout(pushNow,700)}
 function hasPending(){if(ui.role!=='coach')return false;const p=buildPush();return !!p}
 function buildPush(){
@@ -749,15 +750,17 @@ async function pushNow(){
     p.athletes.forEach(x=>SYNC.a[x.id]=JSON.stringify(x));p.del_athletes.forEach(id=>delete SYNC.a[id]);
     p.sessions.forEach(x=>SYNC.s[x.id]=JSON.stringify(x));p.del_sessions.forEach(id=>delete SYNC.s[id]);
     p.msgs.forEach(x=>SYNC.m[x.id]=JSON.stringify(x));p.del_msgs.forEach(id=>delete SYNC.m[id]);
-    if(p.models)SYNC.models=JSON.stringify(p.models);if(p.drafts)SYNC.drafts=JSON.stringify(p.drafts);setNet('ok');
+    if(p.models)SYNC.models=JSON.stringify(p.models);if(p.drafts)SYNC.drafts=JSON.stringify(p.drafts);saveSync();setNet('ok');
   }catch(e){console.warn(e);setNet('off');clearTimeout(pushT);pushT=setTimeout(pushNow,8000)}
   finally{pushing=false;if(pushAgain){pushAgain=false;schedulePush()}}
 }
 function safeToRefresh(){return !document.body.classList.contains('sheet-open')&&!$('#fullplan')&&!['c-edit','c-voice','c-aform'].includes(ui.view)&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))}
 async function coachPull(force){
-  const code=LS.get('hp_coach_code');if(!code)return false;if(!force&&(pushing||hasPending()))return true;
+  const code=LS.get('hp_coach_code');if(!code)return false;
+  if(force&&!pushing&&hasPending()){await pushNow()}
+  if(pushing||hasPending())return true;
   try{const r=await rpc('hp_coach_pull',{code});if(r===null){coachKicked();return false}
-    if(!force&&(pushing||hasPending()))return true;
+    if(pushing||hasPending())return true;
     Object.entries(r.drafts||{}).forEach(([aid,v])=>{if(!LS.get('hp_voice_'+aid))LS.set('hp_voice_'+aid,v)});
     const before=JSON.stringify([db.athletes,db.sessions,db.msgs,db.models]);
     db={v:2,athletes:r.athletes||[],sessions:r.sessions||[],msgs:(r.msgs||[]).sort((a,b)=>(a.ts||0)-(b.ts||0)),models:r.models||[]};localSave();markSynced();setNet('ok');
@@ -873,7 +876,7 @@ async function doForgot(){
 /* Démarrage et rafraîchissement */
 async function boot(){
   try{const st=await rpc('hp_coach_status');COACH_CFG=!!(st&&st.configured)}catch(e){COACH_CFG=true;setNet('off')}
-  if(LS.get('hp_coach_code')){ui.role='coach';ui.me=null;if(!ROUTES[ui.view]||ui.view.startsWith('a-'))ui.view='c-home';markSynced();render('fade');coachPull(true);checkRecovery()}
+  if(LS.get('hp_coach_code')){ui.role='coach';ui.me=null;if(!ROUTES[ui.view]||ui.view.startsWith('a-'))ui.view='c-home';SYNC=LS.get('hp_sync')||{a:{},s:{},m:{},models:null,drafts:null};render('fade');coachPull(true);checkRecovery()}
   else if(LS.get('hp_athlete')){const cr=LS.get('hp_athlete');ui.role='athlete';ui.me=cr.aid;if(!ROUTES[ui.view]||!ui.view.startsWith('a-'))ui.view='a-home';
     if(!ath(cr.aid))db.athletes=[{id:cr.aid,name:'',pin:cr.pin}];render('fade');athletePull()}
   else{ui.role=null;render('fade')}
@@ -938,7 +941,7 @@ document.addEventListener('click',ev=>{
     case 'menu':document.body.classList.toggle('menu');break;
     case 'bell':if(ui.role==='coach'){ui.mTab=db.msgs.some(m=>m.kind==='fb'&&!m.rc)?'fb':'conv';go('msgs',{dir:'fade'})}else go('a-thread',{dir:'fade'});break;
     case 'lrole':ui.loginRole=b.dataset.v;ui.err='';render();break;
-    case 'logout':LS.set('hp_coach_code',null);LS.set('hp_athlete',null);LS.set(QKEY,null);db={v:2,athletes:[],sessions:[],models:[],msgs:[]};localSave();ui.role=null;ui.me=null;try{sessionStorage.removeItem('hp_ui')}catch(_){}document.body.classList.remove('menu');render();break;
+    case 'logout':LS.set('hp_coach_code',null);LS.set('hp_sync',null);LS.set('hp_athlete',null);LS.set(QKEY,null);db={v:2,athletes:[],sessions:[],models:[],msgs:[]};localSave();ui.role=null;ui.me=null;try{sessionStorage.removeItem('hp_ui')}catch(_){}document.body.classList.remove('menu');render();break;
     case 'home':go(ui.role==='coach'?'c-home':'a-home');break;
     case 'voice':{const t=today();const sv=loadVoice(id);go('c-voice',{aid:id,voice:{aid:id,weeks:1,start:parse(t).getDay()===1?t:add(monday(t),7),days:{},sessions:[],...(sv||{}),micDay:null}});break}
     case 'vWeeks':ui.voice.weeks=+b.dataset.v;saveVoice();render('fade');break;
