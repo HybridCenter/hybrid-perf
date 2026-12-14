@@ -15,7 +15,7 @@ const EX={
   rec:{n:'Récupération',c:'rec',u:['s','min']},walk:{n:'Marche',c:'rec',u:['min','s']},free:{n:'Exercice libre',c:'free',u:['rép.','min','s','m','cal']}};
 const ZN=[null,
   {n:'Récup',c:'#A9C1CC',v:[55,60],h:[50,60]},{n:'Footing',c:'#5EC8D8',v:[62.5,65],h:[60,70],max:true},{n:'Tempo',c:'#F2C14E',v:[75,85],h:[70,80]},
-  {n:'Seuil',c:'#FF9F5A',v:[85,92],h:[80,90]},{n:'VMA',c:'#FF7A6B',v:[95,105],h:[90,100]},{n:'Allure 10 km',c:'#FFB347',k10:1.5,h:[85,92]}];
+  {n:'Seuil',c:'#FF9F5A',v:[85,92],h:[80,90]},{n:'VMA',c:'#FF7A6B',v:[100,100],exact:true,h:[90,100]},{n:'Allure 10 km',c:'#FFB347',k10:1.5,h:[85,92]}];
 const ZALL=[1,2,6,3,4,5];
 
 const $=s=>document.querySelector(s);
@@ -41,6 +41,7 @@ function zoneInfo(a,z,sport){
   const Z=ZN[z];if(!Z||!a)return null;const o={z,n:Z.n,c:Z.c,lab:z===6?'10K':'Z'+z};
   if(+a.vma>0&&sport!=='trail'){const p=v=>3600/(a.vma*v/100);
     if(Z.k10){const v=a.vma-Z.k10;if(v>0)o.pace=`${pace(3600/v)}/km (${String(Math.round(v*10)/10).replace('.',',')} km/h)`}
+    else if(Z.exact)o.pace=`${pace(3600/a.vma)}/km (${String(a.vma).replace('.',',')} km/h)`;
     else if(Z.max)o.pace=`${pace(p(Z.v[1]))}–${pace(p(Z.v[0]))}/km, pas plus vite`;
     else o.pace=`${pace(p(Z.v[0]))}–${pace(p(Z.v[1]))}/km`}
   if(+a.fcmax>0){const r=+a.fcrepos||60,res=a.fcmax-r,lo=Math.round(r+res*Z.h[0]/100),hi=Math.round(r+res*Z.h[1]/100);o.hr=Z.max?`${hi} bpm max`:`${lo}–${hi} bpm`}
@@ -241,7 +242,7 @@ function blocksView(s,a){
 }
 function zonesView(a){
   if(!(+a.vma>0)&&!(+a.fcmax>0))return `<div class="empty">Pas encore de VMA ni de FC max. Renseigne-les dans le profil pour calculer les zones.</div>`;
-  return `<div class="zones">${ZALL.map((z,i)=>{const o=zoneInfo(a,z);return `<div class="zrow rise" style="--i:${i+1}"><span class="zb zbar" style="--zc:${o.c};--i:${i+1}">${o.lab}</span><span><b>${o.n}</b><span class="small" style="display:block">${z===6?'VMA − 1,5 km/h':ZN[z].max?'62,5–65 % VMA, jamais plus vite':ZN[z].v[0]+'–'+ZN[z].v[1]+' % VMA'}</span></span><span class="v">${o.pace||'—'}<span>${o.hr||''}</span></span></div>`}).join('')}</div>
+  return `<div class="zones">${ZALL.map((z,i)=>{const o=zoneInfo(a,z);return `<div class="zrow rise" style="--i:${i+1}"><span class="zb zbar" style="--zc:${o.c};--i:${i+1}">${o.lab}</span><span><b>${o.n}</b><span class="small" style="display:block">${z===6?'VMA − 1,5 km/h':ZN[z].exact?'100 % VMA':ZN[z].max?'62,5–65 % VMA, jamais plus vite':ZN[z].v[0]+'–'+ZN[z].v[1]+' % VMA'}</span></span><span class="v">${o.pace||'—'}<span>${o.hr||''}</span></span></div>`}).join('')}</div>
   <p class="small">VMA ${esc(a.vma||'—')} km/h · FC max ${esc(a.fcmax||'—')} · FC repos ${esc(a.fcrepos||'—')}. FC calculée par la méthode de Karvonen. En trail, pas d’allure : on suit l’intensité.</p>`;
 }
 function thread(aid,me,sid){
@@ -571,7 +572,7 @@ Règles :
 - Renforcement musculaire (et stations) : la récupération entre les tours ou les exercices est PASSIVE : ex "rec", zone 0, note « passive ». Aucune zone.
 - Unités : respecte exactement l'unité dictée. « 30 secondes », « 30 s », « 30/30 » = 30 s ; « 1 minute » = min ; « 400 » ou « 400 mètres » = m ; « km », « bornes » = km. Ne transforme jamais des secondes en kilomètres.
 - steps : ex (clé de la liste ci-dessous ; sinon "free" avec label = nom de l'exercice), qty (nombre), unit (une unité autorisée pour cet exercice), zone (0 à 6), load (charge en kg, texte, vide si aucune), note (courte précision, sinon vide).
-- zone : 1 récup, 2 footing / endurance / EF (jamais plus vite que 65 % de la VMA), 3 tempo, 4 seuil, 5 VMA / fractionné court, 6 allure 10 km (« allure 10 », « allure 10 bornes », « allure 10K » = VMA moins 1,5 km/h) ; 0 pour les stations, le renfo, la récup, sauf précision du coach. N'écris jamais d'allure chiffrée dans les notes : l'appli calcule les allures elle-même à partir de la VMA.
+- zone : 1 récup, 2 footing / endurance / EF (jamais plus vite que 65 % de la VMA), 3 tempo, 4 seuil, 5 allure VMA (exactement la VMA de la fiche) / fractionné court, 6 allure 10 km (« allure 10 », « allure 10 bornes », « allure 10K » = VMA moins 1,5 km/h) ; 0 pour les stations, le renfo, la récup, sauf précision du coach. N'écris jamais d'allure chiffrée dans les notes : l'appli calcule les allures elle-même à partir de la VMA.
 - Trail en montagne (sortie trail, D+, côtes, descentes) : sport « trail ». Il n'y a pas d'allure à tenir, seulement une intensité : choisis la zone d'après l'intensité dite par le coach (facile, endurance, tempo, seuil, dur…) et ne parle jamais d'allure.
 - title : titre court et clair en français. notes : toujours vide. Chaque consigne du coach va dans la case adaptée : dans la note de l'étape concernée (ex. « allure cool », « récup en marchant », « même allure à chaque km »), courte et propre.
 - warnings : courtes phrases en français sur ce que tu n'as pas compris ou qui manque. Tableau vide si tout est clair.
