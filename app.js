@@ -934,7 +934,7 @@ function render(dir='fade'){
   if(ui.view==='c-voice')saveVoice();
   v.classList.remove('v-fwd','v-back','v-fade');void v.offsetWidth;v.classList.add('v-'+dir);
   chrome();
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{document.querySelectorAll('.fgc').forEach(c=>c.style.strokeDashoffset=c.dataset.off);const sel=$('#strip [aria-pressed=true]')||$('#strip .today');sel?.scrollIntoView({inline:'center',block:'nearest'});const th=$('.thread');if(th&&/thread/.test(ui.view))window.scrollTo(0,document.body.scrollHeight)}));
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{document.querySelectorAll('.fgc').forEach(c=>c.style.strokeDashoffset=c.dataset.off);const sel=$('#strip [aria-pressed=true]')||$('#strip .today');sel?.scrollIntoView({inline:'center',block:'nearest'});const th=$('.thread');if(th){window.scrollTo(0,document.body.scrollHeight);const vw=$('#view');if(vw)vw.scrollTop=vw.scrollHeight}}));
 }
 function rerenderBlocks(){const b=$('#blocks');if(b)b.innerHTML=editBlocks()}
 
