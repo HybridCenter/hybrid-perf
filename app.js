@@ -37,8 +37,8 @@ const pace=s=>`${Math.floor(s/60)}:${String(Math.round(s%60)).padStart(2,'0')}`;
 
 /* Zones calculées pour un athlète */
 const PASSIVE=(st,sp)=>st&&st.ex==='rec'&&['renfo','hyrox'].includes(sp);
-function zoneInfo(a,z,sport){
-  const Z=ZN[z];if(!Z||!a)return null;const o={z,n:Z.n,c:Z.c,lab:z===6?'10K':'Z'+z};
+function zoneInfo(a,z,sport,ex){
+  const Z=ZN[z];if(!Z||!a)return null;const o={z,n:Z.max&&ex&&EX[ex]&&EX[ex].c!=='run'?'Endurance':Z.n,c:Z.c,lab:z===6?'10K':'Z'+z};
   if(+a.vma>0&&sport!=='trail'){const p=v=>3600/(a.vma*v/100);
     if(Z.k10){const v=a.vma-Z.k10;if(v>0)o.pace=`${pace(3600/v)}/km (${String(Math.round(v*10)/10).replace('.',',')} km/h)`}
     else if(Z.exact)o.pace=`${pace(3600/a.vma)}/km (${String(a.vma).replace('.',',')} km/h)`;
@@ -186,7 +186,7 @@ let lastDepth=0;
 function go(view,o={}){
   closeFullPlan();closeSheet();if(view!=='settings')ui.recKey=null;document.body.classList.remove('menu');
   const d=ROUTES[view]?.d??0,dir=o.dir||(d>lastDepth?'fwd':d<lastDepth?'back':'fade');delete o.dir;
-  lastDepth=d;Object.assign(ui,{view,err:''},o);render(dir);window.scrollTo(0,0);
+  lastDepth=d;Object.assign(ui,{view,err:''},o);render(dir);window.scrollTo(0,0);const vw=$('#view');if(vw)vw.scrollTop=0;
 }
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2400)}
 
@@ -195,7 +195,7 @@ function shell(){
   const tabs=TABS[ui.role];const name=ui.role==='coach'?COACH_NAME:ath(ui.me)?.name;
   const extra=[['settings','Réglages et installation',I('cog')]];
   $('#app').innerHTML=`<div class="shell">
-  <header class="top"><div class="in"><button class="ib" data-a="menu" aria-label="Ouvrir le menu">${I('menu')}</button>${LOGO()}<span class="grow"></span><span id="netbadge" class="st bad" hidden style="color:#FF9A8A;border-color:#FF9A8A">Hors ligne</span><button class="ib" data-a="bell" aria-label="Notifications" id="bell">${I('bell')}</button></div></header>
+  <header class="top"><div class="in"><button class="ib" data-a="menu" aria-label="Ouvrir le menu">${I('menu')}</button>${LOGO()}<span class="grow"></span><span id="netbadge" hidden role="img" aria-label="Hors ligne" title="Hors ligne : tes changements partiront dès que la connexion revient">Hors ligne</span><button class="ib" data-a="bell" aria-label="Notifications" id="bell">${I('bell')}</button></div></header>
   <main id="view"></main>
   <nav class="tabbar" aria-label="Navigation"><div class="in" role="tablist"><span class="pill" id="pill"></span>${tabs.map(([v,k,l,ic])=>`<button role="tab" data-go="${v}" data-k="${k}">${ic}<span>${l}</span></button>`).join('')}</div></nav>
   </div>
@@ -236,7 +236,7 @@ function weekList(aid,act,coach){
   return out||`<div class="empty">Pas de séance cette semaine. Ton coach la publie bientôt.</div>`;
 }
 function blocksView(s,a){
-  return (s.sport==='trail'?`<p class="small">Trail : pas d’allure à tenir, le terrain est trop irrégulier. On se cale sur l’intensité (ressenti et fréquence cardiaque).</p>`:'')+(s.blocks||[]).map(b=>`<div class="blk"><div class="bh"><h3 class="grow">${esc(b.name)}</h3>${b.reps>1?`<span class="reps">× ${b.reps}</span>`:''}</div><ul class="steps">${b.steps.map(st=>{const z=PASSIVE(st,s.sport)?null:zoneInfo(a,st.zone,s.sport);const isRun=EX[st.ex]?.c==='run';
+  return (s.sport==='trail'?`<p class="small">Trail : pas d’allure à tenir, le terrain est trop irrégulier. On se cale sur l’intensité (ressenti et fréquence cardiaque).</p>`:'')+(s.blocks||[]).map(b=>`<div class="blk"><div class="bh"><h3 class="grow">${esc(b.name)}</h3>${b.reps>1?`<span class="reps">× ${b.reps}</span>`:''}</div><ul class="steps">${b.steps.map(st=>{const z=PASSIVE(st,s.sport)?null:zoneInfo(a,st.zone,s.sport,st.ex);const isRun=EX[st.ex]?.c==='run';
     const det=[z?`<span class="zchip" style="--zc:${z.c}">${z.lab}</span> ${z.n}${isRun&&z.pace?' · '+z.pace:''}${z.hr?' · '+z.hr:''}`:'',st.load?`Charge ${esc(st.load)} kg`:'',st.note?esc(st.note):''].filter(Boolean).join(' · ');
     return `<li><span class="q">${esc(qtyTxt(st))}</span><span>${esc(stepName(st))}${det?`<span class="z">${det}</span>`:''}</span></li>`}).join('')}</ul></div>`).join('');
 }
@@ -362,7 +362,7 @@ function editBlocks(){
   const s=ui.draft,a=ath(s.aid);
   if(!s.blocks.length)return `<div class="empty">Aucun bloc. Ajoute un échauffement, un corps de séance…</div>`;
   return s.blocks.map((b,bi)=>`<div class="eblk"><div class="row"><input class="bname grow" data-bn="${bi}" value="${esc(b.name)}" aria-label="Nom du bloc"><div class="stepper" aria-label="Répétitions"><button type="button" data-a="reps" data-b="${bi}" data-v="-1" aria-label="Moins">−</button><span>× ${b.reps}</span><button type="button" data-a="reps" data-b="${bi}" data-v="1" aria-label="Plus">+</button></div></div>
-  <div class="list">${b.steps.map((st,si)=>{const z=PASSIVE(st,s.sport)?null:zoneInfo(a,st.zone,s.sport);return `<button type="button" class="estep" data-a="editStep" data-b="${bi}" data-s="${si}"><span class="q num" style="min-width:64px;font-weight:800">${esc(qtyTxt(st))}</span><span class="grow"><b>${esc(stepName(st))}</b><span class="small">${[z?`${z.lab} ${z.n}${EX[st.ex]?.c==='run'&&z.pace?' · '+z.pace:''}`:'',st.load?st.load+' kg':'',st.note].filter(Boolean).map(esc).join(' · ')||'Toucher pour régler'}</span></span>${I('right')}</button>`}).join('')}</div>
+  <div class="list">${b.steps.map((st,si)=>{const z=PASSIVE(st,s.sport)?null:zoneInfo(a,st.zone,s.sport,st.ex);return `<button type="button" class="estep" data-a="editStep" data-b="${bi}" data-s="${si}"><span class="q num" style="min-width:64px;font-weight:800">${esc(qtyTxt(st))}</span><span class="grow"><b>${esc(stepName(st))}</b><span class="small">${[z?`${z.lab} ${z.n}${EX[st.ex]?.c==='run'&&z.pace?' · '+z.pace:''}`:'',st.load?st.load+' kg':'',st.note].filter(Boolean).map(esc).join(' · ')||'Toucher pour régler'}</span></span>${I('right')}</button>`}).join('')}</div>
   <div class="row"><button type="button" class="link" data-a="addStep" data-b="${bi}">+ Étape</button><span class="grow"></span><button type="button" class="link danger" data-a="delBlock" data-b="${bi}">Retirer le bloc</button></div></div>`).join('');
 }
 function vMsgs(){
@@ -430,7 +430,7 @@ function vSettings(){
 
 
 /* ================= Tableau de planning ================= */
-function stepLine(st,a,sp){const z=PASSIVE(st,sp)?null:zoneInfo(a,st.zone,sp);const isRun=EX[st.ex]?.c==='run';
+function stepLine(st,a,sp){const z=PASSIVE(st,sp)?null:zoneInfo(a,st.zone,sp,st.ex);const isRun=EX[st.ex]?.c==='run';
   const det=[z?`<span class="zchip" style="--zc:${z.c}">${z.lab}</span>${isRun&&z.pace?' '+z.pace:''}${(!isRun||!z.pace)&&z.hr?' '+z.hr:''}`:'',st.load?esc(st.load)+' kg':'',st.note?esc(st.note):''].filter(Boolean).join(' · ');
   return `<li><b>${esc(qtyTxt(st))}</b> ${esc(stepName(st))}${det?`<small>${det}</small>`:''}</li>`}
 function splitBlocks(s){const wu=[],main=[],cd=[];(s.blocks||[]).forEach((b,i,all)=>{const n=(b.name||'').toLowerCase();
@@ -569,7 +569,7 @@ Règles :
 - sport : « hyrox » UNIQUEMENT si le coach dit Hyrox (ou une simulation Hyrox) ; renforcement musculaire, muscu, circuit, gainage → « renfo » ; « course », « trail », « velo » (home trainer, vélo), « ergo » (séance uniquement sur ergos) ou « repos ». Ne mets jamais le mot Hyrox dans le titre si le coach ne l'a pas dit.
 - N'invente rien qui n'est pas dit, sauf la durée totale estimée (dur, en minutes).
 - blocks dans l'ordre : nomme-les « Échauffement », « Corps de séance » (ou le nom donné : « Série 1 », « Circuit »…), « Retour au calme ». reps = nombre de tours du bloc (1 par défaut). Ne crée un échauffement ou un retour au calme que s'il est dicté.
-- Renforcement musculaire (et stations) : la récupération entre les tours ou les exercices est PASSIVE : ex "rec", zone 0, note « passive ». Aucune zone.
+${db.models.length?`- Modèles enregistrés par le coach : ${db.models.map(m=>'« '+m.title+' »').join(', ')}. Si le coach cite un de ces modèles pour un jour (ex. « jeudi renfo coureur 3 »), renvoie pour ce jour UNIQUEMENT {"date":"…","model":"titre exact du modèle"}, sans blocks ni autre champ. Un nombre dit en lettres (« trois ») correspond au chiffre du titre.\n`:''}- Renforcement musculaire (et stations) : la récupération entre les tours ou les exercices est PASSIVE : ex "rec", zone 0, note « passive ». Aucune zone.
 - Unités : respecte exactement l'unité dictée. « 30 secondes », « 30 s », « 30/30 » = 30 s ; « 1 minute » = min ; « 400 » ou « 400 mètres » = m ; « km », « bornes » = km. Ne transforme jamais des secondes en kilomètres.
 - steps : ex (clé de la liste ci-dessous ; sinon "free" avec label = nom de l'exercice), qty (nombre), unit (une unité autorisée pour cet exercice), zone (0 à 6), load (charge en kg, texte, vide si aucune), note (courte précision, sinon vide).
 - zone : 1 récup, 2 footing / endurance / EF (jamais plus vite que 65 % de la VMA), 3 tempo, 4 seuil, 5 allure VMA (exactement la VMA de la fiche) / fractionné court, 6 allure 10 km (« allure 10 », « allure 10 bornes », « allure 10K » = VMA moins 1,5 km/h) ; 0 pour les stations, le renfo, la récup, sauf précision du coach. N'écris jamais d'allure chiffrée dans les notes : l'appli calcule les allures elle-même à partir de la VMA.
@@ -593,10 +593,14 @@ function normUnit(u){u=String(u||'').trim().toLowerCase();
   if(/^(s|sec|secs|seconde|secondes|")$/.test(u))return 's';if(/^(min|mn|minute|minutes|')$/.test(u))return 'min';
   if(/^(km|kilomètre|kilomètres|kilometre|kilometres|bornes?)$/.test(u))return 'km';if(/^(m|mètre|mètres|metre|metres)$/.test(u))return 'm';
   if(/^(cal|calorie|calories)$/.test(u))return 'cal';if(/^(rép\.?|rep|reps|répétitions?|repetitions?|fois)$/.test(u))return 'rép.';return u}
+const NUMW={un:1,une:1,premier:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12};
+function normT(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim().split(' ').map(w=>NUMW[w]?String(NUMW[w]):w.replace(/^n(\d+)$/,'$1')).filter(w=>w&&!['numero','no','n'].includes(w)).join(' ')}
+function findModel(t){const n=normT(t);return n?db.models.find(m=>normT(m.title)===n):null}
 function cleanPlan(r,dates){
   const ok=new Set(dates);const ss=[];
   for(const s of (r&&Array.isArray(r.sessions)?r.sessions:[])){
     if(!s)continue;const date=ok.has(s.date)?s.date:dates[0];
+    if(s.model){const m=findModel(s.model);if(m){ss.push({id:null,aid:ui.voice.aid,date,sport:m.sport,title:m.title,dur:m.dur||0,notes:m.notes||'',blocks:clone(m.blocks).map(x=>({...x,id:uid(),steps:x.steps.map(y=>({...y,id:uid()}))})),done:false,source:'model'});continue}}
     const blocks=(Array.isArray(s.blocks)?s.blocks:[]).map(b=>({id:uid(),name:String(b&&b.name||'Bloc').slice(0,60),reps:Math.max(1,Math.min(50,parseInt(b&&b.reps)||1)),
       steps:(Array.isArray(b&&b.steps)?b.steps:[]).map(st=>{st=st||{};let ex=EX[st.ex]?st.ex:'free';const e=EX[ex];let unit=normUnit(st.unit);if(!e.u.includes(unit))unit=UNITS.includes(unit)?unit:e.u[0];
         return {id:uid(),ex,qty:+st.qty>0?Math.round(+st.qty*100)/100:'',unit,zone:Math.max(0,Math.min(6,parseInt(st.zone)||0)),load:st.load?String(st.load).slice(0,20):'',note:String(st.note||'').slice(0,120),label:ex==='free'?String(st.label||st.note||'Exercice').slice(0,60):''}})})).filter(b=>b.steps.length);
@@ -916,7 +920,7 @@ function rerenderBlocks(){const b=$('#blocks');if(b)b.innerHTML=editBlocks()}
 function openSheet(bi,si){ui.sheet={bi,si,st:{...ui.draft.blocks[bi].steps[si]}};ui.cat=EX[ui.sheet.st.ex]?.c||'run';drawSheet();document.body.classList.add('sheet-open')}
 function closeSheet(){document.body.classList.remove('sheet-open');ui.sheet=null;ui.sheetDay=null}
 function drawSheet(){
-  const st=ui.sheet.st,e=EX[st.ex],a=ath(ui.draft.aid),z=zoneInfo(a,st.zone,ui.draft.sport);
+  const st=ui.sheet.st,e=EX[st.ex],a=ath(ui.draft.aid),z=zoneInfo(a,st.zone,ui.draft.sport,st.ex);
   $('#sheet').innerHTML=`<h2>Étape</h2>
   <div class="stack tight"><span class="label">Catégorie</span><div class="chips">${Object.entries(CATS).map(([k,l])=>`<button class="chip" data-a="cat" data-v="${k}" aria-pressed="${ui.cat===k}">${l}</button>`).join('')}</div></div>
   <div class="chips">${Object.entries(EX).filter(([,x])=>x.c===ui.cat).map(([k,x])=>`<button class="chip" data-a="ex" data-v="${k}" aria-pressed="${st.ex===k}">${x.n}</button>`).join('')}</div>
@@ -1002,7 +1006,14 @@ document.addEventListener('click',ev=>{
     case 'stepOk':{const{bi,si,st}=ui.sheet;ui.draft.blocks[bi].steps[si]=st;closeSheet();rerenderBlocks();break}
     case 'stepDel':{const{bi,si}=ui.sheet;ui.draft.blocks[bi].steps.splice(si,1);closeSheet();rerenderBlocks();break}
     case 'sheetClose':{if(ui.sheet?.isNew){const{bi,si}=ui.sheet;ui.draft.blocks[bi].steps.splice(si,1);rerenderBlocks()}closeSheet();break}
-    case 'toModel':{const s=ui.draft;if(!s.title.trim()){ui.err='Donne un titre à la séance avant d’en faire un modèle.';render();break}db.models.push({id:uid(),sport:s.sport,title:s.title.trim(),dur:+s.dur||0,notes:s.notes,blocks:clone(s.blocks)});save();toast('Modèle enregistré');break}
+    case 'toModel':{const s=ui.draft;const base=(s.title||'').trim().replace(/\s*\d+$/,'');const nums=db.models.map(m=>{const x=normT(m.title).match(/^(.*) (\d+)$/);return x&&x[1]===normT(base)?+x[2]:0});const sug=base?base+' '+(Math.max(0,...nums)+1):'';
+      openPanel(`<h2>Enregistrer comme modèle</h2><p class="sub">Donne-lui un nom avec un numéro, par exemple « Renfo coureur 3 ». Au micro, il suffira de dire « jeudi renfo coureur 3 ».</p>
+      <label>Nom du modèle<input id="mdlName" value="${esc(sug)}" placeholder="Ex. Renfo coureur 1" autocapitalize="sentences"></label><div id="mdlErr"></div>
+      <button class="btn full" data-a="saveModel">Enregistrer le modèle</button><button class="ghost full" data-a="close">Annuler</button>`);setTimeout(()=>{const i=$('#mdlName');if(i){i.focus();i.select()}},300);break}
+    case 'close':closeSheet();break;
+    case 'saveModel':{const s=ui.draft,name=($('#mdlName')||{}).value?.trim();if(!name){$('#mdlErr').innerHTML='<div class="err">Donne un nom au modèle.</div>';break}
+      if(findModel(name)){$('#mdlErr').innerHTML='<div class="err">Ce nom existe déjà. Change le numéro.</div>';break}
+      db.models.push({id:uid(),sport:s.sport,title:name,dur:+s.dur||0,notes:s.notes,blocks:clone(s.blocks)});save();closeSheet();toast('Modèle « '+name+' » enregistré');break}
     case 'delS':confirm2(b,'Touche encore pour confirmer',()=>{db.sessions=db.sessions.filter(x=>x.id!==ui.draft.id);db.msgs=db.msgs.filter(m=>m.sid!==ui.draft.id);save();toast('Séance supprimée');go('c-athlete')});break;
     case 'copyW':{const src=sessOf(ui.aid,ui.week,add(ui.week,6));if(!src.length){toast('Rien à copier cette semaine');break}src.forEach(s=>db.sessions.push({...clone(s),id:uid(),date:add(s.date,7),done:false,rpe:0,fb:'',real:'',link:'',pain:false,painWhere:'',seen:true,doneAt:0}));save();ui.week=add(ui.week,7);ui.day=null;toast(`${src.length} séance${src.length>1?'s':''} copiée${src.length>1?'s':''}`);render('fwd');break}
     case 'delM':db.models=db.models.filter(m=>m.id!==id);save();render('fade');break;
@@ -1068,7 +1079,7 @@ document.addEventListener('submit',async ev=>{
     const nm={id:uid(),aid,from:coach?'coach':'athlete',text:t,ts:Date.now(),sid,rc:coach,ra:!coach};db.msgs.push(nm);save();if(!coach)queue({t:'msg',msg:nm});else notifyAth(aid,'Message de ton coach',t,'msg');render('fade')}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeFullPlan();closeSheet();document.body.classList.remove('menu')}if(e.key==='Enter'&&!e.shiftKey&&e.target.closest('#msgForm')){e.preventDefault();e.target.form.requestSubmit()}});
-addEventListener('scroll',()=>{const t=$('.top');if(t)t.classList.toggle('scrolled',scrollY>8)},{passive:true});
+document.addEventListener('scroll',e=>{const t=$('.top');if(!t)return;const y=e.target&&e.target.id==='view'?e.target.scrollTop:scrollY;t.classList.toggle('scrolled',y>8)},{passive:true,capture:true});
 addEventListener('resize',movePill);
 boot();
 }
