@@ -748,6 +748,13 @@ function buildPush(){
   const dj=JSON.stringify(draftsObj());if(dj!==SYNC.drafts){p.drafts=draftsObj();n++}
   return n?p:null;
 }
+async function pushOneByOne(code,p){
+  const keys=[['athletes','a'],['sessions','s'],['msgs','m']];let bad=0;
+  for(const [k,m] of keys)for(const x of p[k]){try{await rpc('hp_coach_push',{code,p:{athletes:[],sessions:[],msgs:[],del_athletes:[],del_sessions:[],del_msgs:[],[k]:[x]}})}catch(e){bad++;console.warn('élément refusé',k,x.id,e)}SYNC[m][x.id]=JSON.stringify(x)}
+  for(const [k,m] of [['del_athletes','a'],['del_sessions','s'],['del_msgs','m']])for(const id of p[k]){try{await rpc('hp_coach_push',{code,p:{athletes:[],sessions:[],msgs:[],del_athletes:[],del_sessions:[],del_msgs:[],[k]:[id]}})}catch(e){bad++}delete SYNC[m][id]}
+  if(p.models){try{await rpc('hp_coach_push',{code,p:{athletes:[],sessions:[],msgs:[],del_athletes:[],del_sessions:[],del_msgs:[],models:p.models}})}catch(e){bad++}SYNC.models=JSON.stringify(p.models)}
+  if(p.drafts){try{await rpc('hp_coach_push',{code,p:{athletes:[],sessions:[],msgs:[],del_athletes:[],del_sessions:[],del_msgs:[],drafts:p.drafts}})}catch(e){bad++}SYNC.drafts=JSON.stringify(p.drafts)}
+  saveSync();return bad}
 async function pushNow(){
   if(ui.role!=='coach')return;const code=LS.get('hp_coach_code');if(!code)return;
   if(pushing){pushAgain=true;return}const p=buildPush();if(!p)return;pushing=true;
@@ -756,19 +763,34 @@ async function pushNow(){
     p.sessions.forEach(x=>SYNC.s[x.id]=JSON.stringify(x));p.del_sessions.forEach(id=>delete SYNC.s[id]);
     p.msgs.forEach(x=>SYNC.m[x.id]=JSON.stringify(x));p.del_msgs.forEach(id=>delete SYNC.m[id]);
     if(p.models)SYNC.models=JSON.stringify(p.models);if(p.drafts)SYNC.drafts=JSON.stringify(p.drafts);saveSync();setNet('ok');
-  }catch(e){console.warn(e);setNet('off');clearTimeout(pushT);pushT=setTimeout(pushNow,8000)}
+  }catch(e){console.warn(e);
+    if(e&&e.status&&e.status>=400&&e.status<500&&e.status!==429){try{await pushOneByOne(code,p);setNet('ok')}catch(x){setNet('off')}}
+    else{setNet('off');clearTimeout(pushT);pushT=setTimeout(pushNow,8000)}}
   finally{pushing=false;if(pushAgain){pushAgain=false;schedulePush()}}
 }
 function safeToRefresh(){return !document.body.classList.contains('sheet-open')&&!$('#fullplan')&&!['c-edit','c-voice','c-aform'].includes(ui.view)&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))}
 async function coachPull(force){
   const code=LS.get('hp_coach_code');if(!code)return false;
-  if(force&&!pushing&&hasPending()){await pushNow()}
-  if(pushing||hasPending())return true;
+  if(!pushing&&hasPending()){try{await pushNow()}catch(e){}}
+  if(pushing)return true;
   try{const r=await rpc('hp_coach_pull',{code});if(r===null){coachKicked();return false}
-    if(pushing||hasPending())return true;
+    if(pushing)return true;
     Object.entries(r.drafts||{}).forEach(([aid,v])=>{if(!LS.get('hp_voice_'+aid))LS.set('hp_voice_'+aid,v)});
     const before=JSON.stringify([db.athletes,db.sessions,db.msgs,db.models]);
-    db={v:2,athletes:r.athletes||[],sessions:r.sessions||[],msgs:(r.msgs||[]).sort((a,b)=>(a.ts||0)-(b.ts||0)),models:r.models||[]};localSave();markSynced();setNet('ok');
+    // Fusion : ce qui vient du serveur, sauf les changements pas encore envoyés depuis ce téléphone
+    const merge=(local,server,map)=>{const loc=new Map(local.map(x=>[x.id,x]));const out=[],seen=new Set();
+      server.forEach(x=>{seen.add(x.id);const l=loc.get(x.id);const pend=l&&map[x.id]!==undefined&&map[x.id]!==JSON.stringify(l);
+        if(!l&&map[x.id]!==undefined)return; // supprimé ici, pas encore envoyé
+        if(pend)out.push(l);else{out.push(x);map[x.id]=JSON.stringify(x)}});
+      local.forEach(x=>{if(!seen.has(x.id)&&map[x.id]===undefined)out.push(x)}); // nouveau, pas encore envoyé
+      Object.keys(map).forEach(id=>{if(!seen.has(id)&&!loc.has(id))delete map[id]});
+      return out};
+    const S=SYNC;
+    const ma=merge(db.athletes,r.athletes||[],S.a),ms=merge(db.sessions,r.sessions||[],S.s),mm=merge(db.msgs,r.msgs||[],S.m);
+    const modelsPend=S.models!==null&&S.models!==JSON.stringify(db.models);
+    db={v:2,athletes:ma,sessions:ms,msgs:mm.sort((a,b)=>(a.ts||0)-(b.ts||0)),models:modelsPend?db.models:(r.models||[])};
+    if(!modelsPend)S.models=JSON.stringify(db.models);
+    localSave();saveSync();setNet('ok');if(hasPending())schedulePush();
     if(ui.role==='coach'&&before!==JSON.stringify([db.athletes,db.sessions,db.msgs,db.models])&&(force||safeToRefresh()))render('fade');else if(ui.role==='coach')chrome();
     return true;
   }catch(e){console.warn(e);setNet('off');return true}
